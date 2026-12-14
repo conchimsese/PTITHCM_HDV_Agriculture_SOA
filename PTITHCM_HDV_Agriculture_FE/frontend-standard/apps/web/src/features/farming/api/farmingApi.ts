@@ -102,8 +102,15 @@ export function useSeasonReport(accountId?: string, seasonId?: string, enabled =
 export function useSaveFarming(accountId: string) {
   const cache = useQueryClient();
   return useMutation({
-    mutationFn: ({ path, body }: { path: string; body: Record<string, unknown> }) =>
-      http.request<unknown>(path, { method: 'POST', body }),
+    mutationFn: ({
+      path,
+      body,
+      method = 'POST',
+    }: {
+      path: string;
+      body: Record<string, unknown>;
+      method?: 'POST' | 'PUT' | 'PATCH';
+    }) => http.request<unknown>(path, { method, body }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['farming', accountId] }),
   });
 }

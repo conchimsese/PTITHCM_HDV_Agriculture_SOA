@@ -9,6 +9,7 @@ import {
   useSaveFarming,
   useSeasonReport,
   workTypeLabels,
+  type LivePlot,
 } from '../api/farmingApi';
 import { formatArea, formatYield } from '../../../shared/utils/formatters';
 import './farming.css';
@@ -27,12 +28,24 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
   const [plotId, selectPlot] = useState(() => sessionStorage.getItem(selectedPlotKey) ?? '');
   const [seasonDialogOpen, setSeasonDialogOpen] = useState(false);
   const seasonDialog = useRef<HTMLDialogElement>(null);
+  const [plotAction, setPlotAction] = useState<{
+    mode: 'details' | 'edit' | 'hide';
+    plot: LivePlot;
+  } | null>(null);
+  const [openPlotMenuId, setOpenPlotMenuId] = useState<string | null>(null);
+  const plotActionDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = seasonDialog.current;
     if (!seasonDialogOpen || !element) return;
     element.showModal();
     return () => element.close();
   }, [seasonDialogOpen]);
+  useEffect(() => {
+    const element = plotActionDialog.current;
+    if (!plotAction || !element) return;
+    element.showModal();
+    return () => element.close();
+  }, [plotAction]);
 
   const [seasonId, selectSeason] = useState('');
   const [addingPlot, setAddingPlot] = useState(false);
@@ -72,6 +85,37 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
   const seasonPath = '/api/v1/crop-seasons/' + season?.cropSeasonId;
   const errors = [plots.error, seasons.error, report.error, save.error].filter(Boolean);
   const todayIso = new Date().toISOString().slice(0, 10);
+
+  function showPlotAction(mode: 'details' | 'edit' | 'hide', item: LivePlot) {
+    save.reset();
+    setOpenPlotMenuId(null);
+    setPlotAction({ mode, plot: item });
+  }
+
+  async function hidePlot(item: LivePlot) {
+    try {
+      await save.mutateAsync({
+        path: '/api/v1/plots/' + encodeURIComponent(item.plotId) + '/visibility',
+        method: 'PATCH',
+        body: { isVisible: false },
+      });
+      if (item.plotId === plotId) {
+        const nextPlot = plots.data?.items.find((visiblePlot) => visiblePlot.plotId !== item.plotId);
+        if (nextPlot) {
+          sessionStorage.setItem(selectedPlotKey, nextPlot.plotId);
+          selectPlot(nextPlot.plotId);
+        } else {
+          sessionStorage.removeItem(selectedPlotKey);
+          selectPlot('');
+        }
+        selectSeason('');
+      }
+      setSuccessMsg(`Đã ẩn ruộng "${item.name}". Dữ liệu ruộng không bị xóa.`);
+      setPlotAction(null);
+    } catch {
+      // The mutation error is shown in the confirmation dialog.
+    }
+  }
 
   return (
     <div className="farm-page">
@@ -117,6 +161,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
                   name: String(fields.name ?? '').trim(),
                   area: Number(fields.area),
                   location: String(fields.location ?? '').trim(),
+                  description: String(fields.description ?? '').trim() || null,
                   latitude: Number(fields.latitude),
                   longitude: Number(fields.longitude),
                 },
@@ -151,6 +196,15 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
                 />
               </label>
             </div>
+            <label>
+              Mô tả
+              <textarea
+                name="description"
+                maxLength={1000}
+                rows={3}
+                placeholder="Mô tả thêm về thửa ruộng (không bắt buộc)"
+              />
+            </label>
             <div className="farm-form-row">
               <label>
                 Vĩ độ
@@ -200,28 +254,86 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
               <h2>Ruộng của tôi</h2>
               <ul className="farm-entries">
                 {plots.data.items.map((item) => (
-                  <li key={item.plotId}>
-                    <div>
+                  <li className="farm-plot-entry" key={item.plotId}>
+                    <div className="farm-plot-identity">
                       <strong>{item.name}</strong>
-                      <small className="tabular-nums">
-                        {item.location}
-                        {item.area ? ` · ${formatArea(Number(item.area))}` : ''}
-                      </small>
+                      {item.area != null && item.area !== '' && (
+                        <small className="tabular-nums">
+                          {(Number(item.area) / 10_000).toLocaleString('vi-VN', {
+                            maximumFractionDigits: 4,
+                          })}{' '}
+                          ha
+                        </small>
+                      )}
                     </div>
-                    <button
-                      type="button"
-                      className={
-                        item.plotId === plot?.plotId ? 'farm-chip-btn active' : 'farm-chip-btn'
-                      }
-                      aria-pressed={item.plotId === plot?.plotId}
-                      onClick={() => {
-                        sessionStorage.setItem(selectedPlotKey, item.plotId);
-                        selectPlot(item.plotId);
-                        selectSeason('');
-                      }}
-                    >
-                      {item.plotId === plot?.plotId ? 'Đang chọn' : 'Chọn ruộng'}
-                    </button>
+                    <div className="farm-plot-actions">
+                      <div
+                        className="farm-plot-menu-wrap"
+                        onBlur={(event) => {
+                          const nextTarget = event.relatedTarget;
+                          if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget))
+                            setOpenPlotMenuId(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Escape') setOpenPlotMenuId(null);
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="farm-chip-btn farm-plot-menu-trigger"
+                          aria-label={`Thao tác với ruộng ${item.name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={openPlotMenuId === item.plotId}
+                          onClick={() =>
+                            setOpenPlotMenuId((openId) =>
+                              openId === item.plotId ? null : item.plotId,
+                            )
+                          }
+                        >
+                          <span aria-hidden="true">⋮</span>
+                        </button>
+                        {openPlotMenuId === item.plotId && (
+                          <div className="farm-plot-menu" role="menu">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => showPlotAction('edit', item)}
+                            >
+                              Chỉnh sửa ruộng
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className="danger"
+                              onClick={() => showPlotAction('hide', item)}
+                            >
+                              Xóa ruộng (chỉ soft hide)
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => showPlotAction('details', item)}
+                            >
+                              Chi tiết ruộng
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className={`farm-chip-btn farm-plot-select-btn${
+                          item.plotId === plot?.plotId ? ' active farm-plot-selected' : ''
+                        }`}
+                        aria-pressed={item.plotId === plot?.plotId}
+                        onClick={() => {
+                          sessionStorage.setItem(selectedPlotKey, item.plotId);
+                          selectPlot(item.plotId);
+                          selectSeason('');
+                        }}
+                      >
+                        {item.plotId === plot?.plotId ? 'Đang chọn' : 'Chọn ruộng'}
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -324,6 +436,179 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
             </p>
           </section>
         )
+      )}
+
+      {page === 'plots' && plotAction && (
+        <dialog
+          ref={plotActionDialog}
+          className="chat-contract-dialog farm-plot-dialog"
+          aria-labelledby="farm-plot-dialog-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            setPlotAction(null);
+          }}
+        >
+          <div className="chat-contract-dialog-heading">
+            <h2 id="farm-plot-dialog-title">
+              {plotAction.mode === 'details'
+                ? 'Chi tiết ruộng'
+                : plotAction.mode === 'edit'
+                  ? 'Chỉnh sửa ruộng'
+                  : 'Xóa ruộng'}
+            </h2>
+            <button
+              type="button"
+              className="farm-chip-btn"
+              disabled={save.isPending}
+              onClick={() => setPlotAction(null)}
+            >
+              Đóng
+            </button>
+          </div>
+          <div className="chat-contract-dialog-body">
+            {save.error && <p className="farm-error" role="alert">{save.error.message}</p>}
+            {plotAction.mode === 'details' && (
+              <dl className="farm-plot-details-grid">
+                <div>
+                  <dt>Tên ruộng</dt>
+                  <dd>{plotAction.plot.name}</dd>
+                </div>
+                <div>
+                  <dt>Diện tích</dt>
+                  <dd>
+                    {plotAction.plot.area != null
+                      ? formatArea(Number(plotAction.plot.area))
+                      : 'Chưa có dữ liệu'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Địa điểm</dt>
+                  <dd>{plotAction.plot.location || 'Chưa có dữ liệu'}</dd>
+                </div>
+                <div>
+                  <dt>Mô tả</dt>
+                  <dd>{plotAction.plot.description || 'Chưa có mô tả'}</dd>
+                </div>
+                <div>
+                  <dt>Vĩ độ</dt>
+                  <dd>{plotAction.plot.latitude ?? 'Chưa có dữ liệu'}</dd>
+                </div>
+                <div>
+                  <dt>Kinh độ</dt>
+                  <dd>{plotAction.plot.longitude ?? 'Chưa có dữ liệu'}</dd>
+                </div>
+              </dl>
+            )}
+            {plotAction.mode === 'edit' && (
+              <FarmingForm
+                key={plotAction.plot.plotId}
+                title="Thông tin ruộng"
+                submitLabel="Lưu thay đổi"
+                defaultOpen
+                plain
+                busy={save.isPending}
+                submit={async (fields) => {
+                  await save.mutateAsync({
+                    path: '/api/v1/plots/' + encodeURIComponent(plotAction.plot.plotId),
+                    method: 'PUT',
+                    body: {
+                      name: String(fields.name ?? '').trim(),
+                      area: Number(fields.area),
+                      location: String(fields.location ?? '').trim(),
+                      description: String(fields.description ?? '').trim() || null,
+                      latitude: Number(fields.latitude),
+                      longitude: Number(fields.longitude),
+                    },
+                  });
+                  setPlotAction(null);
+                  setSuccessMsg(`Đã cập nhật ruộng "${String(fields.name ?? '').trim()}".`);
+                }}
+              >
+                <label>
+                  Tên ruộng
+                  <input
+                    name="name"
+                    required
+                    maxLength={100}
+                    defaultValue={plotAction.plot.name}
+                  />
+                </label>
+                <div className="farm-form-row">
+                  <label>
+                    Diện tích (m²)
+                    <input
+                      name="area"
+                      required
+                      type="number"
+                      min="0.01"
+                      step="any"
+                      defaultValue={plotAction.plot.area ?? ''}
+                    />
+                  </label>
+                  <label>
+                    Địa điểm
+                    <input
+                      name="location"
+                      required
+                      maxLength={255}
+                      defaultValue={plotAction.plot.location}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Mô tả
+                  <textarea
+                    name="description"
+                    maxLength={1000}
+                    rows={3}
+                    defaultValue={plotAction.plot.description ?? ''}
+                  />
+                </label>
+                <div className="farm-form-row">
+                  <label>
+                    Vĩ độ
+                    <input
+                      name="latitude"
+                      required
+                      type="number"
+                      min="-90"
+                      max="90"
+                      step="any"
+                      defaultValue={plotAction.plot.latitude ?? ''}
+                    />
+                  </label>
+                  <label>
+                    Kinh độ
+                    <input
+                      name="longitude"
+                      required
+                      type="number"
+                      min="-180"
+                      max="180"
+                      step="any"
+                      defaultValue={plotAction.plot.longitude ?? ''}
+                    />
+                  </label>
+                </div>
+              </FarmingForm>
+            )}
+            {plotAction.mode === 'hide' && (
+              <div className="farm-form">
+                <p>
+                  Ruộng “{plotAction.plot.name}” sẽ bị ẩn khỏi danh sách. Dữ liệu không bị xóa vật lý.
+                </p>
+                <button
+                  type="button"
+                  className="farm-primary farm-danger-action"
+                  disabled={save.isPending}
+                  onClick={() => void hidePlot(plotAction.plot)}
+                >
+                  {save.isPending ? 'Đang ẩn…' : 'Xác nhận ẩn ruộng'}
+                </button>
+              </div>
+            )}
+          </div>
+        </dialog>
       )}
 
       {page === 'plots' ? (

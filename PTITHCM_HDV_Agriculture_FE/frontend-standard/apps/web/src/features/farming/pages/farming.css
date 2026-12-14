@@ -213,12 +213,114 @@
   padding: 16px 0;
   border-top: 1px solid #e6eee8;
 }
+.farm-plot-entry {
+  align-items: center;
+}
+.farm-plot-identity {
+  flex: 1;
+  min-width: 0;
+}
+.farm-plot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.farm-plot-select-btn {
+  width: 112px;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  justify-content: center;
+  padding-inline: 8px;
+}
+.farm-chip-btn.farm-plot-selected {
+  background: #246b45;
+  border: 2px solid #164735;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #c9dec9;
+}
+.farm-plot-menu-wrap {
+  position: relative;
+}
+.farm-plot-menu-trigger {
+  width: 44px;
+  padding: 8px;
+  font-size: 22px;
+  line-height: 1;
+}
+.farm-plot-menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid #dce6dd;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 8px 24px rgb(25 56 42 / 14%);
+}
+.farm-plot-menu button {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #19382a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.farm-plot-menu button:hover,
+.farm-plot-menu button:focus-visible {
+  background: #edf5ed;
+}
+.farm-plot-menu button.danger,
+.farm-danger-action {
+  color: #9c2d2d;
+}
+.farm-plot-dialog {
+  width: min(620px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+}
+.farm-plot-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+.farm-plot-details-grid div {
+  min-width: 0;
+}
+.farm-plot-details-grid dt {
+  margin-bottom: 4px;
+  color: #526459;
+  font-size: 13px;
+}
+.farm-plot-details-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.farm-danger-action {
+  background: #fdf2f2;
+  border: 1px solid #e8bbbb;
+}
+.farm-danger-action:hover {
+  background: #f8e2e2;
+}
 @media (max-width: 600px) {
   .farm-selector {
     grid-template-columns: 1fr;
   }
   .farm-card {
     padding: 18px;
+  }
+  .farm-plot-details-grid {
+    grid-template-columns: 1fr;
   }
 }
 
