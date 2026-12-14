@@ -362,7 +362,6 @@ export function CreateListingForm() {
             </>
           )}
 
-
           {/* Facebook-Style Produce Picture Composer (System Color & Format) */}
           <div className="form-field photo-upload-field">
             <div className="photo-label-row">

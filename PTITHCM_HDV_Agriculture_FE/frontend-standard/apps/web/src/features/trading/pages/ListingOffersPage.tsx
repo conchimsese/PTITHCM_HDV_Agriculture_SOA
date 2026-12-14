@@ -266,8 +266,7 @@ export function ListingOffersPage() {
               <div>
                 <h3 id="confirm-modal-title">Chấp nhận báo giá này?</h3>
                 <p className="modal-desc">
-                  Giá đề xuất:{' '}
-                  <strong>{formatVND(confirmOffer.offeredPrice)}</strong>
+                  Giá đề xuất: <strong>{formatVND(confirmOffer.offeredPrice)}</strong>
                 </p>
               </div>
             </div>
