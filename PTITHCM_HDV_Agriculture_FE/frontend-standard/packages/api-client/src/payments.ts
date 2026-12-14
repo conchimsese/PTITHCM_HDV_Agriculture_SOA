@@ -1,6 +1,7 @@
 import {
   adminDisputesPageSchema,
   contractSchema,
+  depositSchema,
   depositsSchema,
   disputeSchema,
   evidencePageSchema,
@@ -28,6 +29,8 @@ export type DisputeDecisionBody = {
 export const createPaymentsApi = (http: ApiClient) => ({
   contract: (value: string, signal?: AbortSignal) =>
     http.request(root + '/contracts/' + id(value), { schema: contractSchema, signal }),
+  deposit: (value: string, signal?: AbortSignal) =>
+    http.request(root + '/deposits/' + id(value), { schema: depositSchema, signal }),
   deposits: (cursor?: string, signal?: AbortSignal) =>
     http.request(root + '/deposits?limit=20' + (cursor ? '&cursor=' + id(cursor) : ''), {
       schema: depositsSchema,

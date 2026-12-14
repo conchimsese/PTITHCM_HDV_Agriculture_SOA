@@ -109,3 +109,15 @@ export const GetDepositCommitQueryDTOSchema = z.object({
 
 export type GetDepositCommitQueryDTO = z.infer<typeof GetDepositCommitQueryDTOSchema>;
 
+// ─── Internal Offer + Listing Eligibility DTO (Payment verification) ──
+
+export interface InternalOfferStateDTO {
+  offerId: string;
+  listingId: string;
+  farmerId: string;
+  traderId: string;
+  status: OfferStatus;
+  listingStatus: string;
+  depositCommitted: boolean;
+}
+

@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -6,6 +7,8 @@ import {
   notificationTypeSchema,
   type NotificationFilters,
 } from '@agri/contracts';
+import { paymentsApi } from '../../../shared/api/modules';
+import { useAccount } from '../../../shared/hooks/useAccount';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { humanizeSystemText } from '../../../shared/utils/formatters';
 import { UserError, UserLayout } from '../../users/components/UserLayout';
@@ -222,16 +225,28 @@ export function NotificationsPage() {
   );
 }
 function NotificationDetail({ id, back }: { id: string; back: string }) {
+  const session = useAccount();
   const query = useNotification(id);
   const mark = useMarkRead();
   const item = query.data;
   const requested = useRef(false);
   const { mutate } = mark;
+  const depositsLookup = useQuery({
+    queryKey: ['payments', session?.accountId, 'deposits', 'notif-resolve'],
+    queryFn: ({ signal }) => paymentsApi.deposits(undefined, signal),
+    enabled: Boolean(
+      session?.tokens && session.role !== 'ADMIN' && item?.referenceType === 'DEPOSIT',
+    ),
+  });
   useEffect(() => {
     if (item?.status !== 'UNREAD' || requested.current) return;
     requested.current = true;
     mutate(id);
   }, [id, item?.status, mutate]);
+  const matchedDepositContractId =
+    item?.referenceType === 'DEPOSIT'
+      ? depositsLookup.data?.data.find((d) => d.paymentTrackingId === item.referenceId)?.contractId
+      : undefined;
   return (
     <>
       <Link className="notification-back" to={back}>
@@ -262,14 +277,21 @@ function NotificationDetail({ id, back }: { id: string; back: string }) {
                   ? { to: '/tai-khoan', label: 'Xem tài khoản của tôi →' }
                   : item.referenceType === 'CONVERSATION'
                     ? { to: `/chat/${item.referenceId}`, label: 'Mở cuộc trò chuyện →' }
-                    : item.referenceType === 'CONTRACT' || item.referenceType === 'DEPOSIT'
+                    : item.referenceType === 'CONTRACT'
                       ? {
                           to: `/payments/contracts/${item.referenceId}`,
                           label: 'Xem hợp đồng & cọc →',
                         }
-                      : item.referenceType === 'OFFER'
-                        ? { to: '/bao-gia', label: 'Xem báo giá →' }
-                        : null;
+                      : item.referenceType === 'DEPOSIT'
+                        ? {
+                            to: matchedDepositContractId
+                              ? `/payments/contracts/${matchedDepositContractId}`
+                              : '/payments',
+                            label: 'Xem hợp đồng & cọc →',
+                          }
+                        : item.referenceType === 'OFFER'
+                          ? { to: '/bao-gia', label: 'Xem báo giá →' }
+                          : null;
               return target ? (
                 <Link className="notification-account-link" to={target.to}>
                   {target.label}

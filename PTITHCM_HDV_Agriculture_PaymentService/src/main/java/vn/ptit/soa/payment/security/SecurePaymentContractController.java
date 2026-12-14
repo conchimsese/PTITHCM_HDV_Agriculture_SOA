@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.ptit.soa.payment.contract.Contract;
 import vn.ptit.soa.payment.contract.ContractRepository;
 import vn.ptit.soa.payment.contract.ContractService;
+import vn.ptit.soa.payment.contract.TradingDepositClient;
 import vn.ptit.soa.payment.dispute.DisputeReadNotFoundException;
 
 @RestController
@@ -24,12 +25,14 @@ public class SecurePaymentContractController {
     private final ContractService contracts;
     private final ContractRepository repository;
     private final ChatConversationClient chat;
+    private final TradingDepositClient trading;
 
     public SecurePaymentContractController(ContractService contracts, ContractRepository repository,
-            ChatConversationClient chat) {
+            ChatConversationClient chat, TradingDepositClient trading) {
         this.contracts = contracts;
         this.repository = repository;
         this.chat = chat;
+        this.trading = trading;
     }
 
     @PostMapping
@@ -40,6 +43,7 @@ public class SecurePaymentContractController {
         }
         chat.requireAcceptedRoom(request.conversationId(), request.offerId(), request.farmerId(),
                 jwt.getSubject(), jwt.getTokenValue());
+        trading.requireOfferEligibleForContract(request.offerId(), request.farmerId(), jwt.getSubject());
         return contracts.create(request.offerId(), request.conversationId(), request.farmerId(),
                 jwt.getSubject(), request.totalAmount(), request.deliveryDate(), request.terms());
     }

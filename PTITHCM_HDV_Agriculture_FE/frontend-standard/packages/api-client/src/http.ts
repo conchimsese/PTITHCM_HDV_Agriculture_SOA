@@ -24,6 +24,10 @@ const localizedErrors: Record<string, string> = {
   EMAIL_DELIVERY_UNAVAILABLE: 'Không gửi được email xác minh. Vui lòng thử lại sau.',
   SNAPSHOT_INCOMPLETE:
     'Mùa vụ chưa có đủ dữ liệu để đăng bán. Hãy kiểm tra giống lúa, sản lượng và vị trí ruộng.',
+  LISTING_NOT_AVAILABLE:
+    'Bài bán lúa này đã có thương lái đặt cọc hoặc không còn mở nhận hợp đồng.',
+  OFFER_NOT_ACCEPTED: 'Báo giá chưa được nông dân chấp nhận nên chưa thể lập hợp đồng.',
+  OFFER_PARTICIPANT_MISMATCH: 'Thông tin nông dân hoặc thương lái không khớp với báo giá.',
   DEPENDENCY_UNAVAILABLE: 'Một dịch vụ đang tạm gián đoạn. Vui lòng thử lại sau.',
 };
 

@@ -99,9 +99,11 @@ export function WebLayout() {
   const logout = useLogout();
   const [signingOut, setSigningOut] = useState(false);
   const rooms = useConversations();
-  const hasUnreadChat = rooms.data?.pages.some((page) =>
-    page.data.some((room) => (room.unreadCount ?? 0) > 0),
+  const unreadChatTotal = (rooms.data?.pages.flatMap((page) => page.data) ?? []).reduce(
+    (sum, room) => sum + (room.unreadCount ?? 0),
+    0,
   );
+  const hasUnreadChat = unreadChatTotal > 0;
   const unread = useUnreadCount();
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -160,7 +162,11 @@ export function WebLayout() {
         <UiIcon name={id} />
         <span>{primaryLabels[id]}</span>
         {id === 'chat' && hasUnreadChat && (
-          <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+          <span
+            className="chat-unread-dot"
+            aria-label={`${unreadChatTotal} tin nhắn chưa đọc`}
+            title={`${unreadChatTotal} tin nhắn chưa đọc`}
+          />
         )}
         {id === 'notifications' && unreadCount > 0 && (
           <span className="nav-unread-pill" aria-label={`${unreadCount} thông báo chưa đọc`}>
@@ -293,7 +299,11 @@ export function WebLayout() {
                         <UiIcon name={id} />
                         <span>{label}</span>
                         {id === 'chat' && hasUnreadChat && (
-                          <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+                          <span
+                            className="chat-unread-dot"
+                            aria-label={`${unreadChatTotal} tin nhắn chưa đọc`}
+                            title={`${unreadChatTotal} tin nhắn chưa đọc`}
+                          />
                         )}
                         {id === 'notifications' && unreadCount > 0 && (
                           <span className="nav-unread-pill">

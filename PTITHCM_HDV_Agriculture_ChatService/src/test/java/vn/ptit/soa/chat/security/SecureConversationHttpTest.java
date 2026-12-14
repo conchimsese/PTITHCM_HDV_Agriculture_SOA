@@ -249,6 +249,71 @@ class SecureConversationHttpTest {
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 
+    @Test
+    void rejectsAdminOutsiderAndForbiddenClientMessageTypes() throws Exception {
+        STATE.set(0);
+        String adminToken = token("ADMIN");
+        mvc.perform(get("/api/v1/conversations").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_ACTIVE"));
+        mvc.perform(get("/api/v1/conversations/{id}", ROOM).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_ACTIVE"));
+        mvc.perform(get("/api/v1/conversations/{id}/messages", ROOM).header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_ACTIVE"));
+        mvc.perform(post("/api/v1/conversations/{id}/messages", ROOM)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType("application/json")
+                        .content("{\"messageType\":\"TEXT\",\"content\":\"hi\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_ACTIVE"));
+        mvc.perform(put("/api/v1/conversations/{id}/read", ROOM)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType("application/json")
+                        .content("{\"messageId\":\"" + MESSAGE + "\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_ACTIVE"));
+        MockMultipartFile file = new MockMultipartFile("file", "photo.png", "image/png", new byte[] {1, 2, 3});
+        mvc.perform(multipart("/api/v1/conversations/{id}/media", ROOM).file(file)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
+        verify(reads, never()).list(eq(ACCOUNT), eq(20), isNull());
+
+        String traderToken = token("TRADER");
+        // Access-state client checks role mismatch when USER stub returns FARMER -> 403 ACCOUNT_NOT_ACTIVE
+        mvc.perform(get("/api/v1/conversations").header("Authorization", "Bearer " + traderToken))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCOUNT_NOT_ACTIVE"));
+
+        // Outsider FARMER rejected with 403 on room/message/read and 404 on media
+        when(reads.detail(ROOM, ACCOUNT)).thenThrow(new ConversationReadService.ConversationAccessDeniedException());
+        mvc.perform(get("/api/v1/conversations/{id}", ROOM).header("Authorization", "Bearer " + token()))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(post("/api/v1/conversations/{id}/messages", ROOM)
+                        .header("Authorization", "Bearer " + token())
+                        .contentType("application/json")
+                        .content("{\"messageType\":\"TEXT\",\"content\":\"sneak\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(put("/api/v1/conversations/{id}/read", ROOM)
+                        .header("Authorization", "Bearer " + token())
+                        .contentType("application/json")
+                        .content("{\"messageId\":\"" + MESSAGE + "\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        when(media.uploadSecure(eq(ROOM), eq(ACCOUNT), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new ChatMediaService.MediaNotFoundException());
+        mvc.perform(multipart("/api/v1/conversations/{id}/media", ROOM).file(file)
+                        .header("Authorization", "Bearer " + token()))
+                .andExpect(status().isNotFound());
+
+        // Client cannot forge SYSTEM or CONTRACT messages
+        org.mockito.Mockito.reset(reads);
+        mvc.perform(post("/api/v1/conversations/{id}/messages", ROOM)
+                        .header("Authorization", "Bearer " + token())
+                        .contentType("application/json")
+                        .content("{\"messageType\":\"SYSTEM\",\"content\":\"forged\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mvc.perform(post("/api/v1/conversations/{id}/messages", ROOM)
+                        .header("Authorization", "Bearer " + token())
+                        .contentType("application/json")
+                        .content("{\"messageType\":\"CONTRACT\",\"content\":\"forged\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
     private String token() throws Exception {
         return token("FARMER");
     }

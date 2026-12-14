@@ -43,6 +43,8 @@
   background: white;
   color: #182820;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 44px;
 }
 .service-app label {
@@ -320,9 +322,9 @@
 }
 .messenger-refresh-btn {
   flex: 0 0 auto;
-  width: 38px !important;
-  min-width: 38px;
-  min-height: 38px !important;
+  width: 44px !important;
+  min-width: 44px;
+  min-height: 44px !important;
   padding: 0 !important;
   display: inline-flex;
   align-items: center;
@@ -958,4 +960,162 @@
     flex-direction: column;
     align-items: stretch;
   }
+  .status-pill {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    max-width: 100%;
+  }
+  .file-upload-btn {
+    max-width: 100%;
+    padding: 8px 14px;
+  }
+  .composer-error {
+    margin: 8px 0 0;
+  }
+}
+
+.room-link.has-unread strong {
+  font-weight: 700;
+}
+.room-unread-count {
+  color: #a83939;
+  font-weight: 700;
+}
+.chat-contract-card {
+  background: #ffffff;
+  color: #182820;
+  border: 1px solid #c5dec8;
+  border-radius: 12px;
+  padding: 12px;
+  min-width: 0;
+}
+.chat-contract-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #164735;
+  margin-bottom: 4px;
+}
+.chat-contract-card-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #526459;
+  white-space: normal;
+}
+.chat-contract-open-btn {
+  width: 100%;
+  min-height: 44px;
+}
+.composer-error {
+  margin: 8px 16px 0;
+}
+.chat-contract-dialog .panel {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+}
+.chat-contract-dialog-heading button {
+  width: auto;
+  flex-shrink: 0;
+}
+.contract-next-actor {
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid #dce6dd;
+  background: #f4f7f2;
+  margin-bottom: 16px;
+}
+.contract-next-actor strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.contract-next-actor p {
+  margin: 0;
+  font-size: 14px;
+}
+.contract-next-actor.is-action {
+  background: #e9f4ea;
+  border-color: #b9d4bc;
+  color: #164735;
+}
+.contract-next-actor.is-waiting {
+  background: #fdf7e7;
+  border-color: #e8d49c;
+  color: #5b3b09;
+}
+.contract-next-actor.is-success {
+  background: #e5f3e7;
+  border-color: #bfd9c3;
+  color: #164735;
+}
+.contract-next-actor.is-danger {
+  background: #fdf2f2;
+  border-color: #f0d0d0;
+  color: #8f2d2d;
+}
+.contract-history-list {
+  display: grid;
+  gap: 16px;
+}
+.contract-history-card {
+  padding: 16px;
+  border: 1px solid #dce6dd;
+  border-radius: 14px;
+  background: #fbfcfa;
+  display: grid;
+  gap: 12px;
+}
+.contract-history-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #164735;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.contract-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+  color: #182820;
+}
+.contract-history-deposit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.contract-history-next {
+  margin: 0;
+  font-size: 14px;
+  color: #182820;
+}
+.contract-stepper.compact {
+  margin: 0;
+  gap: 8px;
+}
+.contract-stepper.compact .contract-step {
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.evidence-card {
+  padding: 12px;
+  border: 1px solid #dce6dd;
+  border-radius: 12px;
+  background: #fbfcfa;
+  margin-bottom: 12px;
+}
+.evidence-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }

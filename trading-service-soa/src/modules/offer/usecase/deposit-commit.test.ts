@@ -20,6 +20,7 @@ import {
 import {
   DepositCommitCmdHandler,
   GetDepositCommitQueryHandler,
+  GetInternalOfferQueryHandler,
   OfferUseCase,
 } from "./index";
 import { OfferHTTPService } from "../infras/transport";
@@ -535,6 +536,74 @@ describe("Phase 7 — Internal Deposit-Commit API & Concurrency", () => {
     );
     assert.strictEqual(recovery.contractId, contractId1);
     assert.strictEqual(recovery.paymentTrackingId, trackingId1);
+  });
+
+  it("GetInternalOfferQueryHandler & getInternalOfferAPI return offer + listing availability state", async () => {
+    const { offerRepo, listingRepo } = setupTestRepos();
+    const queryHandler = new GetInternalOfferQueryHandler(offerRepo, listingRepo);
+
+    const openState = await queryHandler.query({ offerId });
+    assert.strictEqual(openState.offerId, offerId);
+    assert.strictEqual(openState.listingId, listingId);
+    assert.strictEqual(openState.farmerId, farmerId);
+    assert.strictEqual(openState.traderId, traderId);
+    assert.strictEqual(openState.status, OfferStatus.ACCEPTED);
+    assert.strictEqual(openState.listingStatus, ListingStatus.OPEN);
+    assert.strictEqual(openState.depositCommitted, false);
+
+    // Lock listing via deposit commit -> depositCommitted becomes true
+    listingRepo.listings[0].status = ListingStatus.LOCKED;
+    listingRepo.listings[0].winningContractId = contractId1;
+    listingRepo.listings[0].winningPaymentTrackingId = trackingId1;
+
+    const lockedState = await queryHandler.query({ offerId });
+    assert.strictEqual(lockedState.listingStatus, ListingStatus.LOCKED);
+    assert.strictEqual(lockedState.depositCommitted, true);
+
+    // HTTP transport check
+    const httpService = new OfferHTTPService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      queryHandler,
+    );
+    let getResData: any = null;
+    const mockGetRes = {
+      status: (_code: number) => mockGetRes,
+      json: (data: any) => {
+        getResData = data;
+        return mockGetRes;
+      },
+    } as unknown as Response;
+
+    await httpService.getInternalOfferAPI(
+      { params: { offerId } } as unknown as Request,
+      mockGetRes,
+      (err) => {
+        if (err) throw err;
+      },
+    );
+    assert.ok(getResData);
+    assert.strictEqual(getResData.data.offerId, offerId);
+    assert.strictEqual(getResData.data.listingStatus, ListingStatus.LOCKED);
+    assert.strictEqual(getResData.data.depositCommitted, true);
+
+    // Invalid UUID -> 400 VALIDATION_ERROR
+    await assert.rejects(
+      () => queryHandler.query({ offerId: "not-a-uuid" }),
+      (err: any) => err instanceof AppError && err.getStatusCode() === 400 && err.getCode() === "VALIDATION_ERROR",
+    );
+
+    // Missing offer -> 404 OFFER_NOT_FOUND
+    await assert.rejects(
+      () => queryHandler.query({ offerId: "00000000-0000-0000-0000-000000000000" }),
+      (err: any) => err instanceof AppError && err.getStatusCode() === 404 && err.getCode() === "OFFER_NOT_FOUND",
+    );
   });
 });
 

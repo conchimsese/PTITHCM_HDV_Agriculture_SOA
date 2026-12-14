@@ -16,6 +16,7 @@ import {
   CreateOfferCmdHandler,
   DepositCommitCmdHandler,
   GetDepositCommitQueryHandler,
+  GetInternalOfferQueryHandler,
   GetOfferDetailQueryHandler,
   ListOfferQueryHandler,
   RejectOfferCmdHandler,
@@ -65,6 +66,10 @@ export const setupOfferHexagon = (
     offerRepository,
     listingRepository,
   );
+  const getInternalOfferQueryHandler = new GetInternalOfferQueryHandler(
+    offerRepository,
+    listingRepository,
+  );
 
   // Transport adapter
   const httpService = new OfferHTTPService(
@@ -76,6 +81,7 @@ export const setupOfferHexagon = (
     getDepositCommitQueryHandler,
     rejectCmdHandler,
     cancelCmdHandler,
+    getInternalOfferQueryHandler,
   );
 
   // Wire routes and return router
@@ -84,7 +90,7 @@ export const setupOfferHexagon = (
 
 /**
  * Internal Offer hexagon composition root (/internal/v1/offers/**).
- * Handles deposit-commit from Payment service, protected by X-Service-Key.
+ * Handles deposit-commit and offer state verification from Payment service, protected by X-Service-Key.
  */
 export const setupInternalOfferHexagon = (
   prisma: PrismaClient,
@@ -101,6 +107,10 @@ export const setupInternalOfferHexagon = (
     offerRepository,
     listingRepository,
   );
+  const getInternalOfferQueryHandler = new GetInternalOfferQueryHandler(
+    offerRepository,
+    listingRepository,
+  );
 
   const httpService = new OfferHTTPService(
     {} as any,
@@ -109,6 +119,9 @@ export const setupInternalOfferHexagon = (
     {} as any,
     depositCommitCmdHandler,
     getDepositCommitQueryHandler,
+    undefined,
+    undefined,
+    getInternalOfferQueryHandler,
   );
 
   return setupInternalOfferRoutes(httpService, serviceKeyMiddleware);

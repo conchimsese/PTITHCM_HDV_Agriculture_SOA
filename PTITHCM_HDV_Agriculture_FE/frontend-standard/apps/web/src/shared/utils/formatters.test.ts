@@ -23,6 +23,14 @@ describe('humanizeSystemText', () => {
       'Trạng thái hợp đồng chuyển sang Đang hiệu lực sau cọc 3.750.000\u00a0₫ cho báo giá; tranh chấp Đang xem xét (Chậm lịch giao nhận).',
     );
   });
+
+  it('translates payment settlement and dispute decision enums cleanly', () => {
+    expect(
+      humanizeSystemText('Cọc RELEASED; kết luận TRADER_VIOLATION và FORFEIT_TO_FARMER.'),
+    ).toBe(
+      'Cọc Đã rút cọc; kết luận Thương lái vi phạm thỏa thuận và Chuyển cọc mô phỏng cho nông dân.',
+    );
+  });
 });
 
 describe('getRiceArtwork', () => {
