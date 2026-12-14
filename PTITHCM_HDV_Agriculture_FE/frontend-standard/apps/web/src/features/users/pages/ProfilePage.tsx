@@ -11,9 +11,7 @@ export function ProfilePage() {
     <UserLayout>
       <header className="user-page-heading">
         <div>
-          <small>TÀI KHOẢN CỦA BẠN</small>
           <h1>Hồ sơ cá nhân</h1>
-          <p>Thông tin để kết nối và đồng hành cùng đối tác.</p>
         </div>
       </header>
       {query.isPending ? (
@@ -42,7 +40,6 @@ export function ProfilePage() {
             </section>
             <section className="user-card">
               <h2>Thông tin liên hệ</h2>
-              <p className="user-muted">Email và vai trò tài khoản được bảo vệ.</p>
               <ProfileEditor key={account.accountId} account={account} />
             </section>
           </div>
