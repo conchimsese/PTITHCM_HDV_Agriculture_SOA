@@ -351,7 +351,12 @@ export function MyListingsPage() {
 
       {/* Edit Listing Modal */}
       {editingListing && (
-        <div className="listing-modal-backdrop" role="dialog" aria-modal="true" aria-label="Chỉnh sửa bài đăng">
+        <div
+          className="listing-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chỉnh sửa bài đăng"
+        >
           <div className="listing-modal-card">
             <h3>Chỉnh sửa bài đăng ({editingListing.seedType})</h3>
             <p className="listing-modal-sub">
@@ -406,7 +411,12 @@ export function MyListingsPage() {
 
       {/* Delete Confirmation Modal */}
       {deletingListing && (
-        <div className="listing-modal-backdrop" role="dialog" aria-modal="true" aria-label="Xác nhận xóa bài đăng">
+        <div
+          className="listing-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xác nhận xóa bài đăng"
+        >
           <div className="listing-modal-card">
             <h3>Xác nhận hủy bài đăng</h3>
             <p className="listing-modal-sub">

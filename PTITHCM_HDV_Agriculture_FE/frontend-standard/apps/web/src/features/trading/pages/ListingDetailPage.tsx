@@ -225,7 +225,11 @@ export function ListingDetailPage() {
         {/* Description Section */}
         <section className="listing-description-box">
           <h3 className="section-title">Mô tả chi tiết lô đất &amp; mùa vụ</h3>
-          <p className={listing.description ? 'listing-description-text' : 'listing-description-empty'}>
+          <p
+            className={
+              listing.description ? 'listing-description-text' : 'listing-description-empty'
+            }
+          >
             {listing.description || 'Người bán chưa thêm mô tả chi tiết'}
           </p>
         </section>

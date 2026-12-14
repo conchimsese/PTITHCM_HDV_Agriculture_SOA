@@ -41,7 +41,11 @@ export const updateListingRequestSchema = z
   .object({
     expectedPrice: decimalMoneySchema.optional(),
     description: z.string().trim().max(2000, 'Mô tả tối đa 2000 ký tự').nullable().optional(),
-    images: z.array(z.string()).min(1, 'Tối thiểu 1 hình ảnh').max(5, 'Tối đa 5 hình ảnh').optional(),
+    images: z
+      .array(z.string())
+      .min(1, 'Tối thiểu 1 hình ảnh')
+      .max(5, 'Tối đa 5 hình ảnh')
+      .optional(),
   })
   .refine(
     (data) =>

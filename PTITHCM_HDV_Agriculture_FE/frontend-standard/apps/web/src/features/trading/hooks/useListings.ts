@@ -1,11 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type {
-  ListingFilterQuery,
-  Page,
-  ListingDTO,
-  UpdateListingRequest,
-} from '@agri/contracts';
+import type { ListingFilterQuery, Page, ListingDTO, UpdateListingRequest } from '@agri/contracts';
 import { tradingApi } from '../../../shared/api/runtime';
 
 /**
@@ -23,11 +18,7 @@ export function useListings(query: ListingFilterQuery = {}) {
  */
 export function useUpdateListing() {
   const queryClient = useQueryClient();
-  return useMutation<
-    ListingDTO,
-    Error,
-    { listingId: string; payload: UpdateListingRequest }
-  >({
+  return useMutation<ListingDTO, Error, { listingId: string; payload: UpdateListingRequest }>({
     mutationFn: ({ listingId, payload }) => tradingApi.updateListing(listingId, payload),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['listings'] });

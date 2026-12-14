@@ -452,7 +452,7 @@ export function CreateListingForm() {
             </div>
           </div>
 
-            {/* Expected Price */}
+          {/* Expected Price */}
           <label className="form-field">
             <span className="field-label">
               Giá mong muốn toàn bộ sản lượng <span className="required">*</span>
@@ -500,7 +500,8 @@ export function CreateListingForm() {
               className="form-input form-textarea"
             />
             <span className="field-hint">
-              Không bắt buộc. Giúp thương lái nắm rõ điều kiện thu hoạch, vận chuyển và chất lượng lúa.
+              Không bắt buộc. Giúp thương lái nắm rõ điều kiện thu hoạch, vận chuyển và chất lượng
+              lúa.
             </span>
           </label>
 

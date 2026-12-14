@@ -254,7 +254,12 @@ export const mockTradingApi: TradingApi = {
       ...mockListings[idx],
       ...(valid.expectedPrice !== undefined ? { expectedPrice: valid.expectedPrice } : {}),
       ...(valid.description !== undefined
-        ? { description: valid.description === null || valid.description.length === 0 ? null : valid.description }
+        ? {
+            description:
+              valid.description === null || valid.description.length === 0
+                ? null
+                : valid.description,
+          }
         : {}),
       ...(valid.images !== undefined ? { images: valid.images } : {}),
     };
