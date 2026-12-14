@@ -163,7 +163,6 @@ export function MyListingsPage() {
                         </span>
                         <div>
                           <strong>{item.seedType}</strong>
-                          <span className="cell-subtext">ID: {item.listingId.slice(0, 8)}…</span>
                         </div>
                       </div>
                     </td>

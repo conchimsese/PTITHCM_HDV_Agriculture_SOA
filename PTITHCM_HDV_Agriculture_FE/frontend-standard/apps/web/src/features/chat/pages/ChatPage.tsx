@@ -1,5 +1,9 @@
-import { ContractPage, ContractForm } from '../../payments/pages/PaymentsPage';
-import { paymentsApi } from '../../../shared/api/modules';
+import type { ReactNode } from 'react';
+import {
+  ContractPage,
+  ContractForm,
+  createContractFromOffer,
+} from '../../payments/pages/PaymentsPage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -271,44 +275,43 @@ function Room({ id }: { id: string }) {
             Tin nhắn cũ hơn
           </button>
         )}
-        {drafting && room.data && session?.role === 'TRADER' && (
-          <section className="chat-contract-pane" aria-label="Soạn hợp đồng">
-            <div className="actions">
-              <h2>Soạn hợp đồng</h2>
-              <button type="button" onClick={() => setDrafting(false)}>
-                Đóng
-              </button>
-            </div>
-            <ContractForm
-              submitLabel="Gửi hợp đồng vào tin nhắn"
-              onSave={async (values) => {
-                const current = room.data;
-                const farmerId = current?.participantIds.find(
-                  (participant) => participant !== session.accountId,
-                );
-                if (!current || !farmerId)
-                  throw Error('Không tìm thấy nông dân trong cuộc trò chuyện.');
-                const contract = await paymentsApi.create({
-                  ...values,
-                  offerId: current.offerId,
-                  conversationId: id,
-                  farmerId,
-                });
-                setDrafting(false);
-                setOpenedContract(contract.contractId);
-                void cache.invalidateQueries({ queryKey: ['chat', session.accountId] });
-                void cache.invalidateQueries({ queryKey: ['payments', session.accountId] });
-              }}
-            />
-          </section>
-        )}
-        {openedContract && (
-          <section className="chat-contract-pane" aria-label="Hợp đồng và tiền cọc">
-            <button type="button" onClick={() => setOpenedContract(undefined)}>
-              Đóng hợp đồng
-            </button>
-            <ContractPage embeddedId={openedContract} />
-          </section>
+        {(openedContract || (drafting && room.data && session?.role === 'TRADER')) && (
+          <ChatContractDialog
+            key={openedContract ?? 'draft'}
+            title={openedContract ? 'Hợp đồng và tiền cọc' : 'Soạn hợp đồng'}
+            close={() => {
+              setDrafting(false);
+              setOpenedContract(undefined);
+            }}
+          >
+            {openedContract ? (
+              <ContractPage embeddedId={openedContract} />
+            ) : (
+              session && (
+                <ContractForm
+                  submitLabel="Gửi hợp đồng vào tin nhắn"
+                  onSave={async (values) => {
+                    const current = room.data;
+                    const farmerId = current?.participantIds.find(
+                      (participant) => participant !== session.accountId,
+                    );
+                    if (!current || !farmerId)
+                      throw Error('Không tìm thấy nông dân trong cuộc trò chuyện.');
+                    const contract = await createContractFromOffer({
+                      ...values,
+                      offerId: current.offerId,
+                      conversationId: id,
+                      farmerId,
+                    });
+                    setDrafting(false);
+                    setOpenedContract(contract.contractId);
+                    void cache.invalidateQueries({ queryKey: ['chat', session.accountId] });
+                    void cache.invalidateQueries({ queryKey: ['payments', session.accountId] });
+                  }}
+                />
+              )
+            )}
+          </ChatContractDialog>
         )}
         <div className="messages" ref={messagesRef}>
           {history.isPending ? (
@@ -472,5 +475,43 @@ function Room({ id }: { id: string }) {
         </div>
       </aside>
     </>
+  );
+}
+
+function ChatContractDialog({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="chat-contract-dialog"
+      aria-labelledby="chat-contract-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
+    >
+      <div className="chat-contract-dialog-heading">
+        <h2 id="chat-contract-title">{title}</h2>
+        <button type="button" className="secondary" onClick={close}>
+          Đóng
+        </button>
+      </div>
+      <div className="chat-contract-dialog-body">{children}</div>
+    </dialog>
   );
 }

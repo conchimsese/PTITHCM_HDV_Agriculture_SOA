@@ -236,16 +236,43 @@ time,
   margin-inline: 5px;
   flex-shrink: 0;
 }
-.chat-contract-pane {
-  padding: 16px;
-  max-height: min(54vh, 560px);
-  overflow: auto;
-  border-block: 1px solid #dce6dd;
-  background: #fff;
+html:has(.chat-contract-dialog[open]) {
+  overflow: hidden;
 }
-.chat-contract-pane > .actions {
+.chat-contract-dialog {
+  box-sizing: border-box;
+  width: min(900px, calc(100% - 24px));
+  max-height: min(88dvh, 880px);
+  padding: 0;
+  border: 1px solid #dce6dd;
+  border-radius: 18px;
+  color: #182820;
+  background: white;
+  overflow: auto;
+  box-shadow: 0 20px 60px #123b2c33;
+}
+.chat-contract-dialog::backdrop {
+  background: rgb(21 35 27 / 52%);
+}
+.chat-contract-dialog-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: white;
+  border-bottom: 1px solid #dce6dd;
+}
+.chat-contract-dialog-heading h2 {
+  margin: 0;
+  font-size: clamp(16px, 3vw, 21px);
+}
+.chat-contract-dialog-body {
+  padding: clamp(12px, 3vw, 24px);
+  overflow-wrap: anywhere;
 }
 .quick-offer-chips output {
   min-width: 3ch;

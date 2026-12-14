@@ -146,7 +146,7 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
             <div className="offer-summary-card">
               <div className="summary-row">
                 <span>Mã báo giá:</span>
-                <code>{createdOffer.offerId.slice(0, 8)}…</code>
+                <code>BG-{createdOffer.offerId.slice(-6).toUpperCase()}</code>
               </div>
               <div className="summary-row">
                 <span>Giá bạn đề xuất:</span>

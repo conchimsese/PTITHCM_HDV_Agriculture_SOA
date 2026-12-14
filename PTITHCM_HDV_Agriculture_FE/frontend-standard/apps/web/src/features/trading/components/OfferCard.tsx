@@ -51,11 +51,6 @@ export function OfferCard({
             <h4 className="offer-title">
               {isFarmerView ? 'Báo giá từ Thương lái' : 'Báo giá thu mua'}
             </h4>
-            <span className="offer-counterpart-id">
-              {isFarmerView
-                ? `Thương lái: ${offer.traderId.slice(0, 8)}…`
-                : `Nông dân: ${offer.farmerId.slice(0, 8)}…`}
-            </span>
           </div>
         </div>
 
@@ -77,7 +72,7 @@ export function OfferCard({
       <div className="offer-meta-grid">
         <div className="meta-item">
           <span className="meta-label">Mã báo giá:</span>
-          <code className="meta-value">{offer.offerId.slice(0, 8)}…</code>
+          <code className="meta-value">BG-{offer.offerId.slice(-6).toUpperCase()}</code>
         </div>
         <div className="meta-item">
           <span className="meta-label">Bài đăng lúa:</span>
