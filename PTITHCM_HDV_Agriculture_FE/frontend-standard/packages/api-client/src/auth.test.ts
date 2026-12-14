@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Session, TokenPair } from '@agri/contracts';
+import { registrationRequest } from '@agri/contracts';
 import { createAuthApi, createSingleFlightRefresh } from './auth';
 import { createApiClient } from './http';
 
@@ -149,5 +150,77 @@ describe('authApi & single-flight refresh', () => {
 
     await expect(refreshAccessToken('access-1')).resolves.toBeNull();
     expect(setTokenPair).not.toHaveBeenCalled();
+  });
+
+  it('supports verifyOtp and resendOtp for phone SMS and email verification', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ status: 'ACTIVE' }))
+      .mockResolvedValueOnce(new Response(null, { status: 202 }));
+    const http = createApiClient({
+      baseUrl: 'https://gateway.example.test',
+      getAccessToken: () => undefined,
+      fetchImpl,
+    });
+    const authApi = createAuthApi(http);
+
+    await authApi.verifyOtp('0912345678', '123456');
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      1,
+      'https://gateway.example.test/api/v1/auth/verify-otp',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ destination: '0912345678', otp: '123456' }),
+      }),
+    );
+
+    await authApi.resendOtp('0912345678', 'SMS');
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      2,
+      'https://gateway.example.test/api/v1/auth/resend-otp',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ destination: '0912345678', channel: 'SMS' }),
+      }),
+    );
+  });
+
+  it('builds registration payloads for phone-only, email-only, and both contacts', () => {
+    const phoneOnly = registrationRequest({
+      name: 'Nông dân A',
+      phone: '0912 345 678',
+      email: '',
+      password: 'Password@123',
+      confirmPassword: 'Password@123',
+      role: 'FARMER',
+    });
+    expect(phoneOnly.username).toBe('0912345678');
+    expect(phoneOnly.email).toBeUndefined();
+    expect(phoneOnly.verificationChannel).toBe('SMS');
+
+    const emailOnly = registrationRequest({
+      name: 'Thương lái B',
+      phone: '',
+      email: 'TraderB@Gmail.com',
+      password: 'Password@123',
+      confirmPassword: 'Password@123',
+      role: 'TRADER',
+    });
+    expect(emailOnly.username).toBe('traderb@gmail.com');
+    expect(emailOnly.phone).toBeUndefined();
+    expect(emailOnly.verificationChannel).toBe('EMAIL');
+
+    const both = registrationRequest({
+      name: 'Nông dân C',
+      phone: '+84987654321',
+      email: 'farmerC@gmail.com',
+      verificationChannel: 'EMAIL',
+      password: 'Password@123',
+      confirmPassword: 'Password@123',
+      role: 'FARMER',
+    });
+    expect(both.phone).toBe('0987654321');
+    expect(both.email).toBe('farmerc@gmail.com');
+    expect(both.verificationChannel).toBe('EMAIL');
   });
 });

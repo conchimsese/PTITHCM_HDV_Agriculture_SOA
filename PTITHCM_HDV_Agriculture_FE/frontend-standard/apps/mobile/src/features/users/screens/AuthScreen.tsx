@@ -39,17 +39,20 @@ export function AuthScreen() {
       if (mode === 'register') {
         const request = registrationRequest(form);
         const result = await authApi.register(request);
-        setForm({ ...emptyRegistration, email: request.email });
+        const dest = result.verificationDestination ?? request.phone ?? request.email ?? '';
+        const isSms = (result.verificationChannel ?? request.verificationChannel) === 'SMS';
+        const deliveryStatus = result.verificationStatus ?? result.verificationEmailStatus;
+        setForm({ ...emptyRegistration, email: dest });
         setMode('verify');
-        setCooldown(result.verificationEmailStatus === 'FAILED' ? 0 : 60);
+        setCooldown(deliveryStatus === 'FAILED' ? 0 : 60);
         setNotice(
-          result.verificationEmailStatus === 'FAILED'
-            ? 'Đã tạo tài khoản. Chưa gửi được email, vui lòng gửi lại mã.'
-            : 'Mã OTP đã gửi đến email, có hiệu lực 10 phút.',
+          deliveryStatus === 'FAILED'
+            ? `Đã tạo tài khoản. Chưa gửi được mã qua ${isSms ? 'SMS' : 'email'}, vui lòng gửi lại mã.`
+            : `Mã OTP đã gửi ${isSms ? 'qua SMS' : 'đến email'}, có hiệu lực 10 phút.`,
         );
       } else if (mode === 'verify') {
         if (!/^[0-9]{6}$/.test(otp)) throw new Error('Vui lòng nhập mã OTP 6 chữ số.');
-        await authApi.verifyEmail(form.email.trim().toLowerCase(), otp);
+        await authApi.verifyOtp(normalizeLogin(form.email), otp);
         changeMode('login');
         setNotice('Xác minh thành công. Bạn có thể đăng nhập.');
         setOtp('');
@@ -72,7 +75,7 @@ export function AuthScreen() {
     setBusy(true);
     setError('');
     try {
-      await authApi.resendVerification(form.email.trim().toLowerCase());
+      await authApi.resendOtp(normalizeLogin(form.email));
       setCooldown(60);
       setNotice('Nếu email hợp lệ, mã OTP mới sẽ được gửi.');
     } catch (reason) {
