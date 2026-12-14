@@ -187,9 +187,9 @@ export function PaymentsPage() {
           >
             {[
               { value: '', label: 'Tất cả' },
-              { value: 'OPEN', label: 'Chờ tiếp nhận (OPEN)' },
+              { value: 'OPEN', label: 'Chờ tiếp nhận' },
               { value: 'UNDER_REVIEW', label: 'Đang xem xét (UNDER_REVIEW)' },
-              { value: 'RESOLVED', label: 'Đã giải quyết (RESOLVED)' },
+              { value: 'RESOLVED', label: 'Đã giải quyết' },
             ].map((tab) => (
               <button
                 key={tab.value}
@@ -402,7 +402,7 @@ export function PaymentsPage() {
               role="alert"
               style={{ marginTop: '10px' }}
             >
-              Mã chưa đúng định dạng UUID. Kiểm tra mã rồi thử lại.
+              Mã chưa đúng định dạng. Kiểm tra mã rồi thử lại.
             </p>
           )}
         </details>
@@ -1083,7 +1083,7 @@ export function DisputePage() {
                 return;
               }
               if (isViolation && !z.uuid().safeParse(resolvedLiableId).success) {
-                setDecisionFormError('Cần nhập hoặc chọn đúng UUID tài khoản bên vi phạm.');
+                setDecisionFormError('Cần nhập hoặc chọn đúng mã tài khoản bên vi phạm.');
                 return;
               }
               const selectedRule = activeViolations.find((v) => v.code === violationCode);
@@ -1152,7 +1152,7 @@ export function DisputePage() {
                     value={resolvedLiableId}
                     onChange={(e) => setLiableAccountId(e.target.value)}
                     required
-                    placeholder="UUID tài khoản vi phạm"
+                    placeholder="Mã tài khoản vi phạm"
                   />
                 </label>
               </>

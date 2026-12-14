@@ -1,3 +1,4 @@
+import { ApiError } from '@agri/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCreateListing } from '../hooks/useCreateListing';
@@ -216,9 +217,11 @@ export function CreateListingForm() {
   const errorMessage =
     validationError ||
     (createListingMutation.error
-      ? createListingMutation.error.message.includes('SNAPSHOT_INCOMPLETE')
+      ? createListingMutation.error instanceof ApiError &&
+        createListingMutation.error.code === 'SNAPSHOT_INCOMPLETE'
         ? 'Mùa vụ canh tác này chưa hoàn thiện thông tin (giống lúa, sản lượng hoặc tọa độ ruộng). Vui lòng bổ sung dữ liệu canh tác trước khi đăng bài.'
-        : createListingMutation.error.message.includes('DEPENDENCY_UNAVAILABLE')
+        : createListingMutation.error instanceof ApiError &&
+            createListingMutation.error.code === 'DEPENDENCY_UNAVAILABLE'
           ? 'Không kết nối được dịch vụ canh tác. Vui lòng kiểm tra lại sau.'
           : createListingMutation.error.message
       : null);
@@ -500,7 +503,7 @@ export function CreateListingForm() {
           {/* Expected Price */}
           <label className="form-field">
             <span className="field-label">
-              Giá mong muốn toàn bộ sản lượng (VND) <span className="required">*</span>
+              Giá mong muốn toàn bộ sản lượng <span className="required">*</span>
             </span>
             <div className="price-input-wrapper">
               <input
