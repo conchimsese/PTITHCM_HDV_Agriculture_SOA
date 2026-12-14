@@ -26,6 +26,7 @@ type Options<T> = {
 export function createApiClient(config: {
   baseUrl: string;
   getAccessToken: () => string | undefined;
+  refreshAccessToken?: (sentToken: string | undefined) => Promise<string | null>;
   onUnauthorized?: (sentToken: string | undefined) => void;
   fetchImpl?: typeof fetch;
 }) {
@@ -38,32 +39,51 @@ export function createApiClient(config: {
       if (!/^\/api\/v1\//.test(path) || path.includes('..') || path.includes('\\')) {
         throw new Error('Chỉ gọi API public /api/v1/ qua Gateway.');
       }
-      const token = config.getAccessToken();
-      const headers: Record<string, string> = { Accept: 'application/json' };
-      if (options.auth !== false && token) headers.Authorization = `Bearer ${token}`;
-      if (options.body !== undefined && !options.formData)
-        headers['Content-Type'] = 'application/json';
-      if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
-      let response: Response;
-      try {
-        response = await (config.fetchImpl ?? fetch)(`${baseUrl}${path}`, {
-          method: options.method ?? 'GET',
-          headers,
-          body:
-            options.formData ??
-            (options.body === undefined ? undefined : JSON.stringify(options.body)),
-          signal: options.signal,
-          credentials: 'omit',
-        });
-      } catch (error) {
-        if (options.signal?.aborted) throw error;
-        throw new ApiError(
-          0,
-          'NETWORK_ERROR',
-          'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.',
-        );
+      const executeFetch = async (bearerToken: string | undefined): Promise<Response> => {
+        const headers: Record<string, string> = { Accept: 'application/json' };
+        if (options.auth !== false && bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+        if (options.body !== undefined && !options.formData)
+          headers['Content-Type'] = 'application/json';
+        if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
+        try {
+          return await (config.fetchImpl ?? fetch)(`${baseUrl}${path}`, {
+            method: options.method ?? 'GET',
+            headers,
+            body:
+              options.formData ??
+              (options.body === undefined ? undefined : JSON.stringify(options.body)),
+            signal: options.signal,
+            credentials: 'omit',
+          });
+        } catch (error) {
+          if (options.signal?.aborted) throw error;
+          throw new ApiError(
+            0,
+            'NETWORK_ERROR',
+            'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.',
+          );
+        }
+      };
+
+      let activeToken = config.getAccessToken();
+      let response = await executeFetch(activeToken);
+      if (response.status === 401 && options.auth !== false) {
+        if (activeToken && path !== '/api/v1/auth/logout' && config.refreshAccessToken) {
+          const refreshedToken = await config.refreshAccessToken(activeToken);
+          if (options.signal?.aborted) {
+            throw options.signal.reason ?? new DOMException('Aborted', 'AbortError');
+          }
+          if (refreshedToken) {
+            activeToken = refreshedToken;
+            response = await executeFetch(activeToken);
+            if (response.status === 401) config.onUnauthorized?.(activeToken);
+          } else {
+            config.onUnauthorized?.(activeToken);
+          }
+        } else {
+          config.onUnauthorized?.(activeToken);
+        }
       }
-      if (response.status === 401 && options.auth !== false) config.onUnauthorized?.(token);
       if (response.status === 204 && response.ok) return undefined as T;
       if (response.ok && options.responseType === 'blob') return (await response.blob()) as T;
       const raw = await response.text();

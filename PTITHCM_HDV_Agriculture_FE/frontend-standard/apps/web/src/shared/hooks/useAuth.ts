@@ -5,7 +5,7 @@ import type { Role, Session } from '@agri/contracts';
 import { authApi, queryClient } from '../api/runtime';
 
 /**
- * Reactive hook to access the current session from RAM store
+ * Reactive hook to access the current session store (persisted in sessionStorage on web)
  */
 export function useSession(): Session | null {
   return useSyncExternalStore(subscribeSession, getSession);

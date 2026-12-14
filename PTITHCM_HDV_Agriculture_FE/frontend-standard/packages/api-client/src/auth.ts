@@ -3,6 +3,8 @@ import {
   type LoginRequest,
   type RegisterRequest,
   type RegisterResponse,
+  type Session,
+  type TokenPair,
 } from '@agri/contracts';
 import type { ApiClient } from './http';
 export const createAuthApi = (http: ApiClient) => ({
@@ -27,10 +29,91 @@ export const createAuthApi = (http: ApiClient) => ({
       auth: false,
       schema: tokenPairSchema,
     }),
+  refresh: (refreshToken: string) =>
+    http.request<TokenPair>('/api/v1/auth/refresh', {
+      method: 'POST',
+      body: { refreshToken },
+      auth: false,
+      schema: tokenPairSchema,
+    }),
   logout: (refreshToken: string) =>
     http.request('/api/v1/auth/logout', {
       method: 'POST',
       body: { refreshToken },
     }),
 });
-// Baseline hiện trả về login khi 401. Refresh single-flight là công việc trong docs/06.
+
+export function createSingleFlightRefresh(deps: {
+  getSession: () => Session | null;
+  setTokenPair: (tokens: TokenPair) => void;
+  refresh: (refreshToken: string) => Promise<TokenPair>;
+}) {
+  let inFlight: { forToken: string; accountId: string; promise: Promise<string | null> } | null =
+    null;
+  let recentRefresh: { fromToken: string; toToken: string; accountId: string } | null = null;
+
+  return (sentToken: string | undefined): Promise<string | null> => {
+    if (!sentToken) return Promise.resolve(null);
+    const current = deps.getSession();
+    if (!current?.tokens?.refreshToken) return Promise.resolve(null);
+
+    if (
+      recentRefresh &&
+      recentRefresh.fromToken === sentToken &&
+      recentRefresh.accountId === current.accountId &&
+      current.tokens.accessToken === recentRefresh.toToken
+    ) {
+      return Promise.resolve(current.tokens.accessToken);
+    }
+
+    if (inFlight && inFlight.forToken === sentToken && inFlight.accountId === current.accountId) {
+      return inFlight.promise;
+    }
+
+    if (current.tokens.accessToken !== sentToken) return Promise.resolve(null);
+
+    const expectedAccountId = current.accountId;
+    const expectedRefreshToken = current.tokens.refreshToken;
+
+    const currentFlight: {
+      forToken: string;
+      accountId: string;
+      promise: Promise<string | null>;
+    } = {
+      forToken: sentToken,
+      accountId: expectedAccountId,
+      promise: Promise.resolve(null),
+    };
+
+    const promise = (async (): Promise<string | null> => {
+      try {
+        const nextTokens = await deps.refresh(expectedRefreshToken);
+        const latest = deps.getSession();
+        if (
+          !latest?.tokens ||
+          latest.accountId !== expectedAccountId ||
+          latest.tokens.refreshToken !== expectedRefreshToken
+        ) {
+          return null;
+        }
+        deps.setTokenPair(nextTokens);
+        recentRefresh = {
+          fromToken: sentToken,
+          toToken: nextTokens.accessToken,
+          accountId: nextTokens.accountId,
+        };
+        return nextTokens.accessToken;
+      } catch {
+        return null;
+      } finally {
+        if (inFlight === currentFlight) {
+          inFlight = null;
+        }
+      }
+    })();
+
+    currentFlight.promise = promise;
+    inFlight = currentFlight;
+    return promise;
+  };
+}

@@ -150,4 +150,122 @@ describe('Gateway HTTP client', () => {
     expect(fetchImpl.mock.calls[0][1]?.headers).toHaveProperty('Idempotency-Key', 'same-attempt');
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
+
+  it('refreshes and retries once when protected request receives 401', async () => {
+    let token = 'expired-token';
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ status: 401, code: 'UNAUTHORIZED', message: 'Expired' }, { status: 401 }),
+      )
+      .mockResolvedValueOnce(Response.json({ id: 'retried' }));
+    const refreshAccessToken = vi.fn(async () => {
+      token = 'fresh-token';
+      return token;
+    });
+    const onUnauthorized = vi.fn();
+    const http = createApiClient({
+      baseUrl: 'https://gateway.example.test',
+      getAccessToken: () => token,
+      refreshAccessToken,
+      onUnauthorized,
+      fetchImpl,
+    });
+
+    const result = await http.request('/api/v1/example', { schema: z.object({ id: z.string() }) });
+    expect(result).toEqual({ id: 'retried' });
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).toHaveBeenCalledWith('expired-token');
+    expect(onUnauthorized).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl.mock.calls[1][1]?.headers).toMatchObject({
+      Authorization: 'Bearer fresh-token',
+    });
+  });
+
+  it('calls onUnauthorized once without looping if retried request also returns 401', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ status: 401, code: 'UNAUTHORIZED', message: 'Expired' }, { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { status: 401, code: 'UNAUTHORIZED', message: 'Still invalid' },
+          { status: 401 },
+        ),
+      );
+    const refreshAccessToken = vi.fn().mockResolvedValue('fresh-token');
+    const onUnauthorized = vi.fn();
+    const http = createApiClient({
+      baseUrl: 'https://gateway.example.test',
+      getAccessToken: () => 'expired-token',
+      refreshAccessToken,
+      onUnauthorized,
+      fetchImpl,
+    });
+
+    await expect(http.request('/api/v1/example')).rejects.toMatchObject({ status: 401 });
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).toHaveBeenCalledWith('fresh-token');
+  });
+
+  it('calls onUnauthorized when refreshAccessToken returns null', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({ status: 401, code: 'UNAUTHORIZED', message: 'Expired' }, { status: 401 }),
+      );
+    const refreshAccessToken = vi.fn().mockResolvedValue(null);
+    const onUnauthorized = vi.fn();
+    const http = createApiClient({
+      baseUrl: 'https://gateway.example.test',
+      getAccessToken: () => 'expired-token',
+      refreshAccessToken,
+      onUnauthorized,
+      fetchImpl,
+    });
+
+    await expect(http.request('/api/v1/example')).rejects.toMatchObject({ status: 401 });
+    expect(refreshAccessToken).toHaveBeenCalledWith('expired-token');
+    expect(onUnauthorized).toHaveBeenCalledWith('expired-token');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not invoke refreshAccessToken on logout or auth:false requests', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementation(() =>
+        Promise.resolve(
+          Response.json({ status: 401, code: 'UNAUTHORIZED', message: 'Failed' }, { status: 401 }),
+        ),
+      );
+    const refreshAccessToken = vi.fn().mockResolvedValue('fresh-token');
+    const onUnauthorized = vi.fn();
+    const http = createApiClient({
+      baseUrl: 'https://gateway.example.test',
+      getAccessToken: () => 'current-token',
+      refreshAccessToken,
+      onUnauthorized,
+      fetchImpl,
+    });
+
+    await expect(
+      http.request('/api/v1/auth/logout', { method: 'POST', body: { refreshToken: 'r' } }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(onUnauthorized).toHaveBeenCalledWith('current-token');
+
+    onUnauthorized.mockClear();
+    await expect(
+      http.request('/api/v1/auth/refresh', {
+        method: 'POST',
+        auth: false,
+        body: { refreshToken: 'r' },
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
 });

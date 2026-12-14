@@ -1,22 +1,35 @@
-import { getSession } from '@agri/api-client';
+import { getSession, setSession } from '@agri/api-client';
 import { env } from '../config/env';
-import { queryClient } from './runtime';
-import { setSession } from '@agri/api-client';
+import { queryClient, refreshAccessToken } from './runtime';
+
 export async function privateRequest(path: string, body?: FormData, signal?: AbortSignal) {
   if (!/^\/api\/v1\//.test(path) || path.includes('..') || path.includes('\\'))
     throw Error('Đường dẫn ảnh không hợp lệ');
   const token = getSession()?.tokens?.accessToken;
   if (!token) throw Error('Vui lòng đăng nhập');
-  const result = await fetch(env.gatewayUrl.replace(/\/$/, '') + path, {
-    method: body ? 'POST' : 'GET',
-    body,
-    signal,
-    credentials: 'omit',
-    headers: { Authorization: 'Bearer ' + token },
-  });
-  if (result.status === 401 && getSession()?.tokens?.accessToken === token) {
-    queryClient.clear();
-    setSession(null);
+
+  const send = (bearerToken: string) =>
+    fetch(env.gatewayUrl.replace(/\/$/, '') + path, {
+      method: body ? 'POST' : 'GET',
+      body,
+      signal,
+      credentials: 'omit',
+      headers: { Authorization: 'Bearer ' + bearerToken },
+    });
+
+  let activeToken = token;
+  let result = await send(activeToken);
+  if (result.status === 401) {
+    const refreshedToken = await refreshAccessToken(activeToken);
+    if (signal?.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+    if (refreshedToken) {
+      activeToken = refreshedToken;
+      result = await send(activeToken);
+    }
+    if (result.status === 401 && getSession()?.tokens?.accessToken === activeToken) {
+      queryClient.clear();
+      setSession(null);
+    }
   }
   if (!result.ok) {
     const value: unknown = await result.json().catch(() => null);
