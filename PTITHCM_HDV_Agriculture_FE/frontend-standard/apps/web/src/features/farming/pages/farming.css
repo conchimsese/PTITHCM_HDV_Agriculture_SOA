@@ -221,3 +221,38 @@
     padding: 18px;
   }
 }
+
+.farm-plot-workspace {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.farm-plot-workspace .farm-card {
+  min-width: 0;
+}
+.farm-plot-detail label {
+  display: grid;
+  gap: 6px;
+}
+.farm-mobile-plot-picker {
+  display: none !important;
+}
+.farm-plot-detail .farm-links {
+  margin-top: 16px;
+}
+.farm-season-dialog {
+  width: min(620px, calc(100% - 24px));
+}
+@media (max-width: 760px) {
+  .farm-plot-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .farm-plot-list {
+    display: none;
+  }
+  .farm-mobile-plot-picker {
+    display: grid !important;
+    margin-block: 12px;
+  }
+}

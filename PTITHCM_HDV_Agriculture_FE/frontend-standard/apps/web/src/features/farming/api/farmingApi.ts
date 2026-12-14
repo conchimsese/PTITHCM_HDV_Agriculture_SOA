@@ -103,7 +103,7 @@ export function useSaveFarming(accountId: string) {
   const cache = useQueryClient();
   return useMutation({
     mutationFn: ({ path, body }: { path: string; body: Record<string, unknown> }) =>
-      http.request(path, { method: 'POST', body }),
+      http.request<unknown>(path, { method: 'POST', body }),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['farming', accountId] }),
   });
 }
