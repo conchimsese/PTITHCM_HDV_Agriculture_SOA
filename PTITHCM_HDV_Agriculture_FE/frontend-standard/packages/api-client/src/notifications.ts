@@ -8,7 +8,10 @@ import {
 import type { ApiClient } from './http';
 export const createNotificationsApi = (http: ApiClient) => ({
   list: (filters: NotificationFilters, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ page: String(filters.page), size: '20' });
+    const params = new URLSearchParams({
+      page: String(filters.page),
+      size: String(filters.size ?? 20),
+    });
     if (filters.isRead !== undefined) params.set('isRead', String(filters.isRead));
     if (filters.type) params.set('type', filters.type);
     return http.request(`/api/v1/notifications?${params}`, {

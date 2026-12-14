@@ -63,15 +63,6 @@ const contractStatusLabels: Record<string, string> = {
   CANCELLED: 'Đã hủy',
 };
 
-const depositStatusLabels: Record<string, string> = {
-  PENDING: 'Chờ nạp cọc mô phỏng',
-  LOCKED: 'Đang giữ cọc mô phỏng',
-  RELEASABLE: 'Sẵn sàng hoàn cọc',
-  RELEASED: 'Đã giải ngân / hoàn cọc',
-  FORFEITED: 'Bị khấu trừ cọc do vi phạm',
-  REFUNDED: 'Đã hoàn trả cho thương lái',
-};
-
 const disputeStatusLabels: Record<string, string> = {
   OPEN: 'Mới mở · chờ Admin tiếp nhận',
   UNDER_REVIEW: 'Đang xem xét',
@@ -120,7 +111,7 @@ export function PaymentsPage() {
         .filter((id): id is string => Boolean(id)),
     ),
   ];
-  const view = searchParams.get('view') ?? 'contracts';
+  const view = searchParams.get('view') === 'disputes' ? 'disputes' : 'contracts';
   const [lookup, setLookup] = useState('');
   const [lookupKind, setLookupKind] = useState<'contract' | 'dispute'>(
     view === 'disputes' ? 'dispute' : 'contract',
@@ -149,11 +140,9 @@ export function PaymentsPage() {
 
   const pageTitle = isAdmin
     ? 'Quản lý tranh chấp & quyết định'
-    : view === 'deposits'
-      ? 'Tiền cọc'
-      : view === 'disputes'
-        ? 'Tranh chấp hợp đồng'
-        : 'Hợp đồng';
+    : view === 'disputes'
+      ? 'Tranh chấp hợp đồng'
+      : 'Hợp đồng';
 
   return (
     <>
@@ -244,66 +233,6 @@ export function PaymentsPage() {
         </section>
       ) : view === 'disputes' ? (
         <DisputeWorkspace deposits={deposits} />
-      ) : view === 'deposits' ? (
-        <section className="panel">
-          <div
-            className="actions"
-            style={{ justifyContent: 'space-between', marginBottom: '12px' }}
-          >
-            <h2 style={{ margin: 0 }}>Lịch sử tiền cọc</h2>
-            <button
-              type="button"
-              className="secondary"
-              disabled={deposits.isFetching}
-              onClick={() => void deposits.refetch()}
-            >
-              Làm mới
-            </button>
-          </div>
-          {deposits.isPending && <p role="status">Đang tải tiền cọc…</p>}
-          {deposits.error && (
-            <div className="error" role="alert">
-              <p style={{ margin: '0 0 8px' }}>{deposits.error.message}</p>
-              <button type="button" onClick={() => void deposits.refetch()}>
-                Thử lại
-              </button>
-            </div>
-          )}
-          {deposits.data?.pages[0]?.data.length === 0 && (
-            <p className="muted">Chưa có khoản cọc nào.</p>
-          )}
-          {deposits.data?.pages
-            .flatMap((p) => p.data)
-            .map((d) => (
-              <article className="room-link" key={d.paymentTrackingId} style={{ display: 'block' }}>
-                <div className="actions" style={{ justifyContent: 'space-between' }}>
-                  <Link to={'/payments/contracts/' + d.contractId}>
-                    Hợp đồng HĐ-{d.contractId.slice(-6).toUpperCase()} →
-                  </Link>
-                  <strong className="tabular-nums">
-                    {formatVND(d.depositAmount)} (cọc mô phỏng)
-                  </strong>
-                </div>
-                <div
-                  className="actions"
-                  style={{ justifyContent: 'space-between', marginTop: '8px' }}
-                >
-                  <span className={`status-pill ${depositStatusTone(d.status)}`}>
-                    {depositStatusLabels[d.status] ?? d.status}
-                  </span>
-                </div>
-              </article>
-            ))}
-          {deposits.hasNextPage && (
-            <button
-              style={{ marginTop: '12px' }}
-              disabled={deposits.isFetchingNextPage}
-              onClick={() => void deposits.fetchNextPage()}
-            >
-              Xem thêm
-            </button>
-          )}
-        </section>
       ) : (
         <section className="panel">
           <h2>Lịch sử hợp đồng</h2>

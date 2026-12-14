@@ -516,18 +516,60 @@
 .workspace-bell:hover {
   background: #edf5ed;
 }
-.workspace-role-pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: #edf5ed;
-  color: #164735;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
+.workspace-account {
+  position: relative;
 }
-.workspace-role-pill.demo {
-  background: #f8efd4;
-  color: #6b450f;
+.workspace-account summary,
+.workspace-account-panel a,
+.workspace-account-panel button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  gap: 6px;
+}
+.workspace-account summary {
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  background: #edf5ed;
+}
+.workspace-account summary::-webkit-details-marker {
+  display: none;
+}
+.workspace-account-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 3;
+  width: 200px;
+  padding: 8px;
+  border: 1px solid #d8e3d9;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px #163b2426;
+}
+.workspace-account-panel > span {
+  display: block;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+.workspace-account-panel button {
+  width: 100%;
+  color: #a83939;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #edf1ec;
+}
+.workspace-account-panel a:hover,
+.workspace-account-panel button:hover {
+  background: #f3f6f3;
+}
+@media (max-width: 600px) {
+  .workspace-account summary span {
+    display: none;
+  }
 }
 .nav-unread-pill {
   display: inline-flex;
@@ -684,8 +726,7 @@
     padding: 6px 8px;
   }
   .workspace-top-nav,
-  .workspace-menu,
-  .workspace-role-pill {
+  .workspace-menu {
     display: none;
   }
   .workspace-menu-backdrop {

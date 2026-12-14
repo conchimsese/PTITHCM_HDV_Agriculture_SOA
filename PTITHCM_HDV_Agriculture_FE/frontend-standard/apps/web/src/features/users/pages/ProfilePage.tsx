@@ -4,15 +4,14 @@ import { UserError, UserLayout } from '../components/UserLayout';
 import { ProfileEditor } from '../components/ProfileEditor';
 import { Avatar } from '../components/Avatar';
 import { useMyProfile, usePublicProfile } from '../hooks/useUsers';
+
 export function ProfilePage() {
   const query = useMyProfile();
   const account = query.data;
   return (
     <UserLayout>
       <header className="user-page-heading">
-        <div>
-          <h1>Hồ sơ cá nhân</h1>
-        </div>
+        <h1>Hồ sơ cá nhân</h1>
       </header>
       {query.isPending ? (
         <p role="status">Đang tải hồ sơ…</p>
