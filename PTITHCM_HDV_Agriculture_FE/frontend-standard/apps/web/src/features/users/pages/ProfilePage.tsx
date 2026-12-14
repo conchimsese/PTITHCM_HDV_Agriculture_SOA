@@ -30,7 +30,7 @@ export function ProfilePage() {
               <span className="user-badge">{userRoleLabels[account.role]}</span>
               <dl>
                 <dt>Email</dt>
-                <dd>{account.email}</dd>
+                <dd>{account.email ?? 'Chưa cập nhật'}</dd>
                 <dt>Trạng thái</dt>
                 <dd>{accountStatusLabels[account.status]}</dd>
                 <dt>Tham gia</dt>

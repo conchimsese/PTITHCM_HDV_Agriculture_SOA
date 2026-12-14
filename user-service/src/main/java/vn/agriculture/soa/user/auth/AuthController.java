@@ -21,10 +21,10 @@ public class AuthController {
     public ResponseEntity<Registered> register(@RequestBody @Valid Register request) {
         return ResponseEntity.status(201).header("Cache-Control","no-store").body(service.register(request));
     }
-    @PostMapping("/verify-email")
+    @PostMapping({"/verify-email", "/verify-otp"})
     public Map<String,String> verify(@RequestBody @Valid Verify request) { service.verify(request); return Map.of("status","ACTIVE"); }
-    @PostMapping("/resend-verification")
-    public ResponseEntity<Void> resend(@RequestBody @Valid Resend request) { service.resend(request.email()); return ResponseEntity.accepted().header("Cache-Control","no-store").build(); }
+    @PostMapping({"/resend-verification", "/resend-otp"})
+    public ResponseEntity<Void> resend(@RequestBody @Valid Resend request) { service.resend(request); return ResponseEntity.accepted().header("Cache-Control","no-store").build(); }
     @PostMapping("/login")
     public ResponseEntity<TokenPair> login(@RequestBody @Valid Login request,HttpServletRequest http) {
         // Container remote address only; forwarded headers are disabled, never trust client X-Forwarded-For.

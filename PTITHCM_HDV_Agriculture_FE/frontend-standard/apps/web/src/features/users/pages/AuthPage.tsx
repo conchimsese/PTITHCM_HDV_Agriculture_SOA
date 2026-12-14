@@ -1,13 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import {
-  createDemoSession,
-  getSession,
-  setSession,
-  setTokenPair,
-  subscribeSession,
-} from '@agri/api-client';
+import { getSession, setSession, setTokenPair, subscribeSession } from '@agri/api-client';
+import type { VerificationChannel } from '@agri/contracts';
 import { authApi, queryClient } from '../../../shared/api/runtime';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { GoogleSignIn } from '../components/GoogleSignIn';
@@ -30,9 +25,23 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [verificationEmail, setVerificationEmail] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [preferredChannel, setPreferredChannel] = useState<VerificationChannel>('SMS');
+  const [verification, setVerification] = useState<{
+    destination: string;
+    channel: VerificationChannel;
+  } | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [verified, setVerified] = useState(false);
+  const hasValidPhone = isPhone(phoneInput);
+  const hasValidEmail = isEmail(emailInput.trim());
+  const effectiveChannel: VerificationChannel =
+    hasValidPhone && hasValidEmail
+      ? preferredChannel
+      : hasValidEmail && !hasValidPhone
+        ? 'EMAIL'
+        : 'SMS';
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
@@ -49,7 +58,7 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
     const password = String(form.get('password') ?? '');
     const identifier = value('identifier');
     if (
-      !verificationEmail &&
+      !verification &&
       !register &&
       !isEmail(identifier) &&
       !isPhone(identifier) &&
@@ -58,9 +67,19 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
       setError('Vui lòng nhập tên đăng nhập, số điện thoại hoặc địa chỉ email hợp lệ.');
       return;
     }
-    if (register && !verificationEmail) {
-      if (!isPhone(value('phone'))) {
+    if (register && !verification) {
+      const rawPhone = phoneInput.trim();
+      const rawEmail = emailInput.trim();
+      if (!rawPhone && !rawEmail) {
+        setError('Vui lòng nhập ít nhất số điện thoại hoặc địa chỉ email.');
+        return;
+      }
+      if (rawPhone && !isPhone(rawPhone)) {
         setError('Số điện thoại không hợp lệ. Ví dụ: 0912345678.');
+        return;
+      }
+      if (rawEmail && !isEmail(rawEmail)) {
+        setError('Địa chỉ email không hợp lệ.');
         return;
       }
       if (
@@ -77,52 +96,47 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
     }
-    if (
-      import.meta.env.DEV &&
-      ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
-      !register &&
-      !verificationEmail &&
-      password === 'demo123'
-    ) {
-      const roles = {
-        'nongdan.demo': 'FARMER',
-        'thuonglai.demo': 'TRADER',
-        'admin.demo': 'ADMIN',
-      } as const;
-      const role = roles[identifier.toLowerCase() as keyof typeof roles];
-      if (role) {
-        queryClient.clear();
-        setSession(createDemoSession(role));
-        return;
-      }
-    }
     setBusy(true);
     try {
-      if (verificationEmail) {
-        await authApi.verifyEmail(verificationEmail, value('otp'));
+      if (verification) {
+        await authApi.verifyOtp(verification.destination, value('otp'));
         setVerified(true);
-        setVerificationEmail('');
-        setNotice('Email đã được xác minh. Bạn có thể đăng nhập ngay.');
+        setVerification(null);
+        setNotice(
+          verification.channel === 'SMS'
+            ? 'Số điện thoại đã được xác minh. Bạn có thể đăng nhập ngay.'
+            : 'Email đã được xác minh. Bạn có thể đăng nhập ngay.',
+        );
       } else if (register) {
         const role = value('role') === 'TRADER' ? 'TRADER' : 'FARMER';
-        const phone = normalizePhone(value('phone'));
-        const email = value('email').toLowerCase();
+        const phone = phoneInput.trim() ? normalizePhone(phoneInput) : '';
+        const email = emailInput.trim().toLowerCase();
+        const channel: VerificationChannel =
+          phone && email ? preferredChannel : phone ? 'SMS' : 'EMAIL';
         const result = await authApi.register({
-          username: phone,
-          email,
+          username: phone || email,
+          ...(email ? { email } : {}),
+          ...(phone ? { phone } : {}),
+          verificationChannel: channel,
           password,
           role,
           profile: {
-            phone,
+            ...(phone ? { phone } : {}),
             ...(role === 'FARMER' ? { fullName: value('name') } : { businessName: value('name') }),
           },
         });
-        setVerificationEmail(email);
-        setCooldown(result.verificationEmailStatus === 'FAILED' ? 0 : 60);
+        const resolvedChannel = result.verificationChannel ?? channel;
+        const resolvedDestination =
+          result.verificationDestination ?? (resolvedChannel === 'SMS' ? phone : email);
+        const deliveryStatus = result.verificationStatus ?? result.verificationEmailStatus;
+        setVerification({ destination: resolvedDestination, channel: resolvedChannel });
+        setCooldown(deliveryStatus === 'FAILED' ? 0 : 60);
         setNotice(
-          result.verificationEmailStatus === 'FAILED'
-            ? 'Tài khoản đã tạo nhưng chưa gửi được email. Hãy gửi lại mã xác minh.'
-            : 'Mã xác minh đã được gửi đến email của bạn.',
+          deliveryStatus === 'FAILED'
+            ? `Tài khoản đã tạo nhưng chưa gửi được mã OTP qua ${resolvedChannel === 'SMS' ? 'SMS' : 'email'}. Hãy thử gửi lại mã.`
+            : resolvedChannel === 'SMS'
+              ? 'Mã xác minh đã được gửi qua SMS đến số điện thoại của bạn.'
+              : 'Mã xác minh đã được gửi đến email của bạn.',
         );
       } else {
         const username = isPhone(identifier)
@@ -138,13 +152,18 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
   }
 
   async function resend() {
+    if (!verification) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await authApi.resendVerification(verificationEmail);
+      await authApi.resendOtp(verification.destination, verification.channel);
       setCooldown(60);
-      setNotice('Nếu email hợp lệ, mã xác minh mới sẽ được gửi.');
+      setNotice(
+        verification.channel === 'SMS'
+          ? 'Nếu số điện thoại hợp lệ, mã xác minh SMS mới sẽ được gửi.'
+          : 'Nếu email hợp lệ, mã xác minh mới sẽ được gửi.',
+      );
     } catch (reason) {
       setError(messageOf(reason));
     } finally {
@@ -227,8 +246,10 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
           <h2>
             {session
               ? 'Đăng nhập thành công'
-              : verificationEmail
-                ? 'Xác minh email'
+              : verification
+                ? verification.channel === 'SMS'
+                  ? 'Xác minh số điện thoại'
+                  : 'Xác minh email'
                 : verified
                   ? 'Sẵn sàng kết nối!'
                   : register
@@ -238,10 +259,10 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
           <p className="auth-description">
             {session
               ? 'Bạn đã kết nối với Ruộng Lúa Việt.'
-              : verificationEmail
-                ? `Nhập mã 6 chữ số được gửi đến ${verificationEmail}. Mã có hiệu lực trong 10 phút.`
+              : verification
+                ? `Nhập mã 6 chữ số được gửi ${verification.channel === 'SMS' ? 'qua SMS ' : ''}đến ${verification.destination}. Mã có hiệu lực trong 10 phút.`
                 : register
-                  ? 'Tạo tài khoản trên máy chủ để cùng phát triển nông nghiệp Việt.'
+                  ? 'Đăng ký bằng số điện thoại, email hoặc cả hai để cùng phát triển nông nghiệp Việt.'
                   : 'Đăng nhập bằng tài khoản đã đăng ký trên hệ thống Ruộng Lúa Việt.'}
           </p>
           {error && (
@@ -280,12 +301,12 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
             </Link>
           ) : (
             <>
-              {!verificationEmail && (
+              {!verification && (
                 <p className="auth-switch">
-                  <Link to="/xac-minh-email">Tôi cần xác minh email</Link>
+                  <Link to="/xac-minh-email">Tôi cần xác minh tài khoản (SMS / Email)</Link>
                 </p>
               )}
-              {!verificationEmail && (
+              {!verification && (
                 <nav className="auth-tabs" aria-label="Tài khoản">
                   <Link to="/dang-nhap" aria-current={!register ? 'page' : undefined}>
                     Đăng nhập
@@ -297,9 +318,9 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
               )}
               <form onSubmit={(event) => void submit(event)}>
                 <fieldset disabled={busy}>
-                  {verificationEmail ? (
+                  {verification ? (
                     <label className="form-field">
-                      Mã xác minh
+                      Mã xác minh ({verification.channel === 'SMS' ? 'SMS' : 'Email'})
                       <input
                         name="otp"
                         autoComplete="one-time-code"
@@ -348,21 +369,51 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                                 autoComplete="tel"
                                 placeholder="0912 345 678"
                                 maxLength={20}
-                                required
+                                value={phoneInput}
+                                onChange={(event) => setPhoneInput(event.target.value)}
                               />
                             </label>
                             <label className="form-field">
-                              Email
+                              Email (Gmail)
                               <input
                                 name="email"
                                 type="email"
                                 autoComplete="email"
                                 placeholder="ban@gmail.com"
                                 maxLength={254}
-                                required
+                                value={emailInput}
+                                onChange={(event) => setEmailInput(event.target.value)}
                               />
                             </label>
                           </div>
+                          <p className="field-hint">
+                            Nhập số điện thoại, email hoặc cả hai. Số điện thoại nhận OTP qua SMS;
+                            email nhận OTP qua hộp thư.
+                          </p>
+                          {hasValidPhone && hasValidEmail && (
+                            <div className="role-options" aria-label="Kênh nhận mã xác minh OTP">
+                              <label>
+                                <input
+                                  type="radio"
+                                  name="otpChannel"
+                                  value="SMS"
+                                  checked={effectiveChannel === 'SMS'}
+                                  onChange={() => setPreferredChannel('SMS')}
+                                />
+                                <span>Nhận OTP qua SMS</span>
+                              </label>
+                              <label>
+                                <input
+                                  type="radio"
+                                  name="otpChannel"
+                                  value="EMAIL"
+                                  checked={effectiveChannel === 'EMAIL'}
+                                  onChange={() => setPreferredChannel('EMAIL')}
+                                />
+                                <span>Nhận OTP qua Email</span>
+                              </label>
+                            </div>
+                          )}
                         </>
                       ) : (
                         <label className="form-field">
@@ -418,8 +469,10 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                   <button className="primary-button" type="submit">
                     {busy
                       ? 'Đang xử lý…'
-                      : verificationEmail
-                        ? 'Xác minh email'
+                      : verification
+                        ? verification.channel === 'SMS'
+                          ? 'Xác minh số điện thoại'
+                          : 'Xác minh email'
                         : register
                           ? 'Tạo tài khoản'
                           : 'Đăng nhập'}{' '}
@@ -427,7 +480,7 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                   </button>
                 </fieldset>
               </form>
-              {verificationEmail ? (
+              {verification ? (
                 <button
                   className="text-button resend-button"
                   disabled={busy || cooldown > 0}
@@ -447,53 +500,6 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                       {register ? 'Đăng nhập' : 'Đăng ký ngay'}
                     </Link>
                   </p>
-                  {import.meta.env.DEV &&
-                    ['localhost', '127.0.0.1'].includes(window.location.hostname) &&
-                    !register && (
-                      <details className="demo-login-box">
-                        <summary className="demo-login-summary">
-                          <span>Xem thử giao diện cục bộ (Demo trình duyệt)</span>
-                          <UiIcon name="chevron" size={16} className="demo-chevron" />
-                        </summary>
-                        <p className="demo-login-hint">
-                          Chỉ dùng dữ liệu giả lập trên trình duyệt, không kết nối hoặc lưu vào máy
-                          chủ thực. Tài khoản demo gõ tay: nongdan.demo / thuonglai.demo /
-                          admin.demo (mật khẩu <strong>demo123</strong>).
-                        </p>
-                        <div className="demo-login-buttons">
-                          <button
-                            type="button"
-                            className="demo-role-btn farmer"
-                            onClick={() => {
-                              queryClient.clear();
-                              setSession(createDemoSession('FARMER'));
-                            }}
-                          >
-                            Mở bản xem thử Nông dân (Demo)
-                          </button>
-                          <button
-                            type="button"
-                            className="demo-role-btn trader"
-                            onClick={() => {
-                              queryClient.clear();
-                              setSession(createDemoSession('TRADER'));
-                            }}
-                          >
-                            Mở bản xem thử Thương lái (Demo)
-                          </button>
-                          <button
-                            type="button"
-                            className="demo-role-btn"
-                            onClick={() => {
-                              queryClient.clear();
-                              setSession(createDemoSession('ADMIN'));
-                            }}
-                          >
-                            Mở bản xem thử Quản trị (Demo)
-                          </button>
-                        </div>
-                      </details>
-                    )}
                 </>
               )}
             </>

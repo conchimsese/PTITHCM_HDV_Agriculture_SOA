@@ -104,7 +104,7 @@ export function AccountsPage() {
                         </span>
                         <div>
                           <strong>{account.username}</strong>
-                          <small>{account.email}</small>
+                          <small>{account.email ?? 'Không có email'}</small>
                         </div>
                       </div>
                     </td>
@@ -187,7 +187,7 @@ function AccountDetail({ id, close }: { id: string; close: () => void }) {
           <>
             <h3>{query.data.username}</h3>
             <p>
-              {query.data.email} · {userRoleLabels[query.data.role]}
+              {query.data.email ?? 'Không có email'} · {userRoleLabels[query.data.role]}
             </p>
             <p>{accountStatusLabels[query.data.status]}</p>
             <ProfileEditor key={query.data.accountId} account={query.data} targetId={id} />
@@ -312,7 +312,7 @@ function CreateAccountForm() {
               }[key]
             }
             <input
-              required
+              required={key !== 'phone' && key !== 'email'}
               type={key.includes('assword') ? 'password' : key === 'email' ? 'email' : 'text'}
               value={form[key]}
               onChange={(e) => {
@@ -325,7 +325,7 @@ function CreateAccountForm() {
         ))}
       </fieldset>
       <button className="user-primary" disabled={mutation.isPending}>
-        Tạo và gửi email xác minh
+        Tạo và gửi mã xác minh
       </button>
       {(error || mutation.error) && (
         <p className="user-alert" role="alert">
@@ -337,8 +337,8 @@ function CreateAccountForm() {
           {mutation.data &&
           'verificationEmailStatus' in mutation.data &&
           mutation.data.verificationEmailStatus === 'FAILED'
-            ? 'Đã tạo tài khoản nhưng gửi email thất bại. Người dùng có thể gửi lại OTP tại trang đăng nhập.'
-            : 'Đã tạo tài khoản. Người dùng cần xác minh email để hoạt động.'}
+            ? 'Đã tạo tài khoản nhưng gửi mã xác minh thất bại. Người dùng có thể gửi lại OTP tại trang đăng nhập.'
+            : 'Đã tạo tài khoản. Người dùng cần xác minh OTP (SMS / email) để hoạt động.'}
         </p>
       )}
     </form>

@@ -14,10 +14,14 @@ export class ApiError extends Error {
 }
 const localizedErrors: Record<string, string> = {
   INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  ACCOUNT_ALREADY_EXISTS: 'Số điện thoại, email hoặc tên đăng nhập này đã được sử dụng.',
   ACCOUNT_NOT_ACTIVE: 'Tài khoản chưa hoạt động hoặc đang bị khóa.',
   ACCOUNT_NOT_FOUND: 'Không tìm thấy tài khoản.',
   EMAIL_NOT_VERIFIED: 'Bạn cần xác minh địa chỉ email trước khi đăng nhập.',
   INVALID_OTP: 'Mã xác minh không đúng hoặc đã hết hạn.',
+  OTP_INVALID_OR_EXPIRED: 'Mã xác minh không đúng hoặc đã hết hạn.',
+  SMS_DELIVERY_UNAVAILABLE: 'Không gửi được tin nhắn SMS xác minh. Vui lòng thử lại sau.',
+  EMAIL_DELIVERY_UNAVAILABLE: 'Không gửi được email xác minh. Vui lòng thử lại sau.',
   SNAPSHOT_INCOMPLETE:
     'Mùa vụ chưa có đủ dữ liệu để đăng bán. Hãy kiểm tra giống lúa, sản lượng và vị trí ruộng.',
   DEPENDENCY_UNAVAILABLE: 'Một dịch vụ đang tạm gián đoạn. Vui lòng thử lại sau.',

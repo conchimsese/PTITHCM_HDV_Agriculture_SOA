@@ -5,6 +5,7 @@ import {
   type RegisterResponse,
   type Session,
   type TokenPair,
+  type VerificationChannel,
 } from '@agri/contracts';
 import type { ApiClient } from './http';
 export const createAuthApi = (http: ApiClient) => ({
@@ -16,10 +17,22 @@ export const createAuthApi = (http: ApiClient) => ({
       body: { email, otp },
       auth: false,
     }),
+  verifyOtp: (destination: string, otp: string) =>
+    http.request('/api/v1/auth/verify-otp', {
+      method: 'POST',
+      body: { destination, otp },
+      auth: false,
+    }),
   resendVerification: (email: string) =>
     http.request('/api/v1/auth/resend-verification', {
       method: 'POST',
       body: { email },
+      auth: false,
+    }),
+  resendOtp: (destination: string, channel?: VerificationChannel) =>
+    http.request('/api/v1/auth/resend-otp', {
+      method: 'POST',
+      body: { destination, ...(channel ? { channel } : {}) },
       auth: false,
     }),
   login: (body: LoginRequest) =>

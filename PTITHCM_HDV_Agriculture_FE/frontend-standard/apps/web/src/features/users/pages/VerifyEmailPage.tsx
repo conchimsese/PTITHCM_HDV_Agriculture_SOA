@@ -3,15 +3,28 @@ import { useMutation } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { authApi } from '../../../shared/api/runtime';
 import './auth.css';
+
+const normalizePhone = (value: string) => value.replace(/[\s().-]/g, '').replace(/^\+84/, '0');
+const isPhone = (value: string) => /^0[35789]\d{8}$/.test(normalizePhone(value));
+const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const normalizeDestination = (value: string) => {
+  const trimmed = value.trim();
+  return isPhone(trimmed) ? normalizePhone(trimmed) : trimmed.toLowerCase();
+};
+
 export function VerifyEmailPage() {
-  const [email, setEmail] = useState('');
+  const [contact, setContact] = useState('');
   const [otp, setOtp] = useState('');
   const [cooldown, setCooldown] = useState(0);
+  const trimmedContact = contact.trim();
+  const validContact = isPhone(trimmedContact) || isEmail(trimmedContact);
+  const destination = normalizeDestination(contact);
+
   const verify = useMutation({
-    mutationFn: () => authApi.verifyEmail(email.trim().toLowerCase(), otp),
+    mutationFn: () => authApi.verifyOtp(destination, otp),
   });
   const resend = useMutation({
-    mutationFn: () => authApi.resendVerification(email.trim().toLowerCase()),
+    mutationFn: () => authApi.resendOtp(destination, isPhone(trimmedContact) ? 'SMS' : 'EMAIL'),
     onSuccess: () => setCooldown(60),
   });
   const busy = verify.isPending || resend.isPending;
@@ -24,9 +37,10 @@ export function VerifyEmailPage() {
     <main className="auth-main" style={{ minHeight: '100dvh' }}>
       <section className="auth-card">
         <div className="card-kicker">RUỘNG LÚA VIỆT</div>
-        <h2>Xác minh email</h2>
+        <h2>Xác minh tài khoản</h2>
         <p className="auth-description">
-          Dùng mã OTP 6 chữ số được gửi đến email của bạn. Mã có hiệu lực 10 phút.
+          Nhập số điện thoại hoặc email và mã OTP 6 chữ số đã nhận qua SMS / email. Mã có hiệu lực
+          10 phút.
         </p>
         <form
           onSubmit={(event) => {
@@ -36,15 +50,16 @@ export function VerifyEmailPage() {
         >
           <fieldset disabled={busy || verify.isSuccess}>
             <label className="form-field">
-              Email
+              Số điện thoại hoặc Email
               <input
-                type="email"
+                type="text"
                 required
                 maxLength={254}
-                value={email}
+                placeholder="0912345678 hoặc ban@gmail.com"
+                value={contact}
                 onChange={(event) => {
                   resend.reset();
-                  setEmail(event.target.value);
+                  setContact(event.target.value);
                 }}
               />
             </label>
@@ -61,18 +76,13 @@ export function VerifyEmailPage() {
               />
             </label>
             <button className="primary-button">
-              {verify.isPending ? 'Đang xác minh…' : 'Xác minh email'}
+              {verify.isPending ? 'Đang xác minh…' : 'Xác minh tài khoản'}
             </button>
           </fieldset>
         </form>
         <button
           className="text-button resend-button"
-          disabled={
-            busy ||
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-            cooldown > 0 ||
-            verify.isSuccess
-          }
+          disabled={busy || !validContact || cooldown > 0 || verify.isSuccess}
           onClick={() => resend.mutate()}
         >
           {cooldown ? `Gửi lại sau ${cooldown}s` : 'Gửi lại mã OTP'}
@@ -84,12 +94,13 @@ export function VerifyEmailPage() {
         )}
         {resend.isSuccess && (
           <p className="alert alert-success" role="status">
-            Nếu email hợp lệ, mã OTP mới sẽ được gửi.
+            Nếu thông tin liên hệ hợp lệ, mã OTP mới sẽ được gửi qua{' '}
+            {isPhone(trimmedContact) ? 'SMS' : 'email'}.
           </p>
         )}
         {verify.isSuccess && (
           <p className="alert alert-success" role="status">
-            Đã xác minh email. Bạn có thể đăng nhập.
+            Đã xác minh tài khoản. Bạn có thể đăng nhập.
           </p>
         )}
         <Link className="primary-button button-link" to="/dang-nhap">

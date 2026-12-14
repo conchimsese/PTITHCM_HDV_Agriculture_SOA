@@ -50,7 +50,7 @@ public class AccountOutboxWriter {
                     VALUES (?, ?, 'KAFKA', ?, ?, ?::jsonb, ?, ?)
                     """, eventId, accountId, eventType, TOPIC, kafkaPayload, Timestamp.from(now), Timestamp.from(now));
 
-            if (!emailVerified) { return; }
+            if (!emailVerified || email == null || email.isBlank()) { return; }
             UUID emailEventId = UUID.randomUUID();
             String emailJson = json.writeValueAsString(emailPayload);
             jdbc.update("""

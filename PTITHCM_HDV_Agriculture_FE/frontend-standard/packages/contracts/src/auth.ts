@@ -14,15 +14,21 @@ export interface LoginRequest {
   username: string;
   password: string;
 }
+export type VerificationChannel = 'EMAIL' | 'SMS';
 export interface RegisterRequest {
-  username: string;
-  email: string;
+  username?: string;
+  email?: string;
+  phone?: string;
+  verificationChannel?: VerificationChannel;
   password: string;
   role: 'FARMER' | 'TRADER';
-  profile: { fullName?: string; businessName?: string; phone: string };
+  profile: { fullName?: string; businessName?: string; phone?: string };
 }
 export interface RegisterResponse {
   accountId: string;
   verificationEmailStatus: 'SENT' | 'FAILED';
+  verificationStatus?: 'SENT' | 'FAILED';
+  verificationChannel?: VerificationChannel;
+  verificationDestination?: string;
 }
 export type Session = { accountId: string; role: Role; tokens: TokenPair | null; isDemo: boolean };
