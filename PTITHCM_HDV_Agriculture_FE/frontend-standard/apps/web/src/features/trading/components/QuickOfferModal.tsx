@@ -222,29 +222,50 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
             {/* Price Counter-Offer Input */}
             <div className="offer-price-input-section">
               <label className="field-label" htmlFor="offeredPrice">
-                Mức giá bạn đề xuất thu mua (VND) <span className="required">*</span>
+                Mức giá bạn đề xuất thu mua (đồng) <span className="required">*</span>
               </label>
-              <div className="quick-offer-chips" role="group" aria-label="Điều chỉnh nhanh mức giá">
+              <div className="quick-offer-chips" role="group" aria-label="Điều chỉnh phần trăm giá">
                 <button
                   type="button"
                   className="quick-offer-chip"
-                  onClick={() => applyPriceRatio(0.98)}
+                  aria-label="Giảm một phần trăm"
+                  onClick={() =>
+                    applyPriceRatio(
+                      Math.max(
+                        0.01,
+                        (Number(offeredPriceInput) || expectedNum) / expectedNum - 0.01,
+                      ),
+                    )
+                  }
+                  disabled={expectedNum <= 0}
                 >
-                  -2%
+                  −
+                </button>
+                <output aria-live="polite">
+                  {expectedNum > 0
+                    ? Math.round(
+                        ((Number(offeredPriceInput) || expectedNum) / expectedNum - 1) * 100,
+                      )
+                    : 0}
+                  %
+                </output>
+                <button
+                  type="button"
+                  className="quick-offer-chip"
+                  aria-label="Tăng một phần trăm"
+                  onClick={() =>
+                    applyPriceRatio((Number(offeredPriceInput) || expectedNum) / expectedNum + 0.01)
+                  }
+                  disabled={expectedNum <= 0}
+                >
+                  +
                 </button>
                 <button
                   type="button"
                   className="quick-offer-chip"
                   onClick={() => applyPriceRatio(1)}
                 >
-                  Bằng giá nông dân
-                </button>
-                <button
-                  type="button"
-                  className="quick-offer-chip"
-                  onClick={() => applyPriceRatio(1.02)}
-                >
-                  +2%
+                  Về giá chào
                 </button>
               </div>
               <div className="price-input-wrapper">
@@ -259,7 +280,7 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
                   required
                   className="form-input tabular-nums"
                 />
-                <span className="currency-suffix">VND</span>
+                <span className="currency-suffix">đ</span>
               </div>
 
               {offeredPriceInput && (

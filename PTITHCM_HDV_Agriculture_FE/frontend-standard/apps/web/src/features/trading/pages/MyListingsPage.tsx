@@ -29,9 +29,9 @@ export function MyListingsPage() {
 
   const statusTabList: { id: ListingStatus | ''; label: string }[] = [
     { id: '', label: 'Tất cả bài đăng' },
-    { id: 'OPEN', label: 'Đang mở (OPEN)' },
-    { id: 'LOCKED', label: 'Đã nhận cọc (LOCKED)' },
-    { id: 'SOLD', label: 'Đã hoàn tất (SOLD)' },
+    { id: 'OPEN', label: 'Đang mở' },
+    { id: 'LOCKED', label: 'Đã nhận cọc' },
+    { id: 'SOLD', label: 'Đã hoàn tất' },
   ];
 
   return (
@@ -145,9 +145,9 @@ export function MyListingsPage() {
             <tbody>
               {data.items.map((item) => {
                 const statusMap = {
-                  OPEN: { label: 'Đang mở (OPEN)', className: 'status-open' },
-                  LOCKED: { label: 'Đã nhận cọc (LOCKED)', className: 'status-locked' },
-                  SOLD: { label: 'Đã bán (SOLD)', className: 'status-sold' },
+                  OPEN: { label: 'Đang mở', className: 'status-open' },
+                  LOCKED: { label: 'Đã nhận cọc', className: 'status-locked' },
+                  SOLD: { label: 'Đã bán', className: 'status-sold' },
                 };
                 const s = statusMap[item.status] || {
                   label: item.status,

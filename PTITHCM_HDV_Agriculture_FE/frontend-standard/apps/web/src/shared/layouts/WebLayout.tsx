@@ -1,3 +1,4 @@
+import { useConversations } from '../../features/chat/hooks/useConversations';
 import { UiIcon } from '../ui/UiIcon';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -98,6 +99,10 @@ const sidebarGroups = [
 export function WebLayout() {
   const session = useSession();
   const logout = useLogout();
+  const rooms = useConversations();
+  const hasUnreadChat = rooms.data?.pages.some((page) =>
+    page.data.some((room) => (room.unreadCount ?? 0) > 0),
+  );
   const unread = useUnreadCount();
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -155,6 +160,9 @@ export function WebLayout() {
       >
         <UiIcon name={id} />
         <span>{primaryLabels[id]}</span>
+        {id === 'chat' && hasUnreadChat && (
+          <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+        )}
         {id === 'notifications' && unreadCount > 0 && (
           <span className="nav-unread-pill" aria-label={`${unreadCount} thông báo chưa đọc`}>
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -246,6 +254,9 @@ export function WebLayout() {
                       >
                         <UiIcon name={id} />
                         <span>{label}</span>
+                        {id === 'chat' && hasUnreadChat && (
+                          <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+                        )}
                         {id === 'notifications' && unreadCount > 0 && (
                           <span className="nav-unread-pill">
                             {unreadCount > 99 ? '99+' : unreadCount}

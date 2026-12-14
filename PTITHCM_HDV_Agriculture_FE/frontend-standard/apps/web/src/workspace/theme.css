@@ -212,3 +212,51 @@ time,
     gap: 22px;
   }
 }
+
+@media (min-width: 901px) {
+  .workspace-frame > .workspace-menu {
+    position: sticky;
+    top: 82px;
+    max-height: calc(100dvh - 94px);
+    overflow-y: auto;
+  }
+  .season-dashboard-aside {
+    position: sticky;
+    top: 82px;
+    max-height: calc(100dvh - 94px);
+    overflow-y: auto;
+  }
+}
+.chat-unread-dot {
+  display: inline-block;
+  background: #ad3535;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-inline: 5px;
+  flex-shrink: 0;
+}
+.chat-contract-pane {
+  padding: 16px;
+  max-height: min(54vh, 560px);
+  overflow: auto;
+  border-block: 1px solid #dce6dd;
+  background: #fff;
+}
+.chat-contract-pane > .actions {
+  justify-content: space-between;
+  align-items: center;
+}
+.quick-offer-chips output {
+  min-width: 3ch;
+  text-align: center;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+.trading-page .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}

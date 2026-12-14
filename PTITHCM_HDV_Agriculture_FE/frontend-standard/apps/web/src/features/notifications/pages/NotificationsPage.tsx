@@ -40,7 +40,10 @@ export function NotificationsPage() {
     page: Number.isSafeInteger(pageValue) && pageValue >= 0 ? pageValue : 0,
     isRead:
       params.get('isRead') === 'true' ? true : params.get('isRead') === 'false' ? false : undefined,
-    type: notificationTypeSchema.safeParse(params.get('type')).data,
+    type:
+      params.get('type') === 'MESSAGE_CREATED'
+        ? undefined
+        : notificationTypeSchema.safeParse(params.get('type')).data,
   };
   const list = useNotifications(filters);
   const count = useUnreadCount();
@@ -116,11 +119,13 @@ export function NotificationsPage() {
             onChange={(event) => change('type', event.target.value)}
           >
             <option value="">Tất cả loại</option>
-            {notificationTypeSchema.options.map((type) => (
-              <option key={type} value={type}>
-                {notificationTypeLabels[type]}
-              </option>
-            ))}
+            {notificationTypeSchema.options
+              .filter((type) => type !== 'MESSAGE_CREATED')
+              .map((type) => (
+                <option key={type} value={type}>
+                  {notificationTypeLabels[type]}
+                </option>
+              ))}
           </select>
         </label>
       </section>
