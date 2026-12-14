@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { chatApi } from '../../../shared/api/modules';
 import { useAccount } from '../../../shared/hooks/useAccount';
 import { env } from '../../../shared/config/env';
+import { refreshAccessToken } from '../../../shared/api/runtime';
 export function useConversations() {
   const session = useAccount();
   return useInfiniteQuery({
@@ -11,6 +12,7 @@ export function useConversations() {
     queryFn: ({ pageParam, signal }) => chatApi.rooms(pageParam, signal),
     getNextPageParam: (p) => p.nextCursor ?? undefined,
     enabled: !!session?.tokens && session.role !== 'ADMIN',
+    refetchInterval: 15000,
   });
 }
 export function useChatRoom(id: string | undefined) {
@@ -74,7 +76,11 @@ export function useChatRoom(id: string | undefined) {
       socket.onclose = (e) => {
         if (stopped) return;
         if (e.code === 1008) {
-          setConnection('Phiên hết hạn hoặc tài khoản không có quyền. Vui lòng đăng nhập lại.');
+          void refreshAccessToken(token).then((nextToken) => {
+            if (!nextToken && !stopped) {
+              setConnection('Phiên hết hạn hoặc tài khoản không có quyền. Vui lòng đăng nhập lại.');
+            }
+          });
           return;
         }
         setConnection('Mất kết nối · đang thử lại');

@@ -4,17 +4,14 @@ import { UserError, UserLayout } from '../components/UserLayout';
 import { ProfileEditor } from '../components/ProfileEditor';
 import { Avatar } from '../components/Avatar';
 import { useMyProfile, usePublicProfile } from '../hooks/useUsers';
+
 export function ProfilePage() {
   const query = useMyProfile();
   const account = query.data;
   return (
     <UserLayout>
       <header className="user-page-heading">
-        <div>
-          <small>TÀI KHOẢN CỦA BẠN</small>
-          <h1>Hồ sơ cá nhân</h1>
-          <p>Thông tin để kết nối và đồng hành cùng đối tác.</p>
-        </div>
+        <h1>Hồ sơ cá nhân</h1>
       </header>
       {query.isPending ? (
         <p role="status">Đang tải hồ sơ…</p>
@@ -33,7 +30,7 @@ export function ProfilePage() {
               <span className="user-badge">{userRoleLabels[account.role]}</span>
               <dl>
                 <dt>Email</dt>
-                <dd>{account.email}</dd>
+                <dd>{account.email ?? 'Chưa cập nhật'}</dd>
                 <dt>Trạng thái</dt>
                 <dd>{accountStatusLabels[account.status]}</dd>
                 <dt>Tham gia</dt>
@@ -42,7 +39,6 @@ export function ProfilePage() {
             </section>
             <section className="user-card">
               <h2>Thông tin liên hệ</h2>
-              <p className="user-muted">Email và vai trò tài khoản được bảo vệ.</p>
               <ProfileEditor key={account.accountId} account={account} />
             </section>
           </div>

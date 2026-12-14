@@ -1,5 +1,6 @@
 package vn.agriculture.soa.user.auth;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -13,7 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @Configuration
 @ConditionalOnProperty(name="user.auth.enabled", havingValue="true", matchIfMissing=true)
-@EnableConfigurationProperties(AuthProperties.class)
+@EnableConfigurationProperties({AuthProperties.class, SmsProperties.class})
 @EnableScheduling
 public class AuthConfiguration {
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
@@ -27,6 +28,10 @@ public class AuthConfiguration {
             throw new IllegalStateException("MAIL_FROM must be configured");
         }
         return new SmtpOtpMailer(sender, properties.mailFrom());
+    }
+    @Bean @ConditionalOnMissingBean(OtpSmsSender.class)
+    OtpSmsSender otpSmsSender(SmsProperties smsProperties, ObjectMapper objectMapper, JavaMailSender sender, AuthProperties properties) {
+        return new EsmsOtpSmsSender(smsProperties, objectMapper, sender, properties.mailFrom());
     }
     @Bean org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder(JwtTokens tokens) { return tokens.decoder(); }
 }

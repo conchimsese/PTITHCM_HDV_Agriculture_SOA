@@ -23,7 +23,7 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
             WHERE n.recipientId = :recipientId
               AND n.createdAt > :cutoff
               AND (:status IS NULL OR n.status = :status)
-              AND (:type IS NULL OR n.type = :type)
+              AND ((:type IS NULL AND n.type <> 'MESSAGE_CREATED') OR n.type = :type)
             """)
     Page<NotificationEntity> findByRecipientAndFilters(
             @Param("recipientId") UUID recipientId,
@@ -49,6 +49,7 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
             SELECT COUNT(n) FROM NotificationEntity n
             WHERE n.recipientId = :recipientId
               AND n.status = 'UNREAD'
+              AND n.type <> 'MESSAGE_CREATED'
               AND n.createdAt > :cutoff
             """)
     long countUnreadByRecipientAndCutoff(

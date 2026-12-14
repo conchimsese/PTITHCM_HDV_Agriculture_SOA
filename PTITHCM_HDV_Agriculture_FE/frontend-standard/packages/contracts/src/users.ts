@@ -30,7 +30,7 @@ export const traderProfileSchema = z.object({
 export const accountSummarySchema = z.object({
   accountId: z.uuid(),
   username: z.string(),
-  email: z.email(),
+  email: z.email().nullable(),
   role: roleSchema,
   status: accountStatusSchema,
   createdAt: z.string(),

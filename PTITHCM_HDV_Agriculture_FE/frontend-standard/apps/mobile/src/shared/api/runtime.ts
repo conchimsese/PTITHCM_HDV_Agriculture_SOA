@@ -2,18 +2,27 @@ import { QueryClient } from '@tanstack/react-query';
 import {
   createApiClient,
   createAuthApi,
+  createSingleFlightRefresh,
   createTradingApi,
   getSession,
   setSession,
+  setTokenPair,
 } from '@agri/api-client';
 import { env } from '../config/env';
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 });
+export const refreshAccessToken = createSingleFlightRefresh({
+  getSession,
+  setTokenPair,
+  refresh: (refreshToken) => authApi.refresh(refreshToken),
+});
 export const http = createApiClient({
   baseUrl: env.gatewayUrl,
   getAccessToken: () => getSession()?.tokens?.accessToken,
-  onUnauthorized: () => {
+  refreshAccessToken,
+  onUnauthorized: (sentToken) => {
+    if (getSession()?.tokens?.accessToken !== sentToken) return;
     queryClient.clear();
     setSession(null);
   },

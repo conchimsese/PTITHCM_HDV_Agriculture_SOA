@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   notificationDate,
@@ -35,12 +36,20 @@ export function NotificationsPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { notificationId = '' } = useParams();
+  const detailRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (notificationId) detailRef.current?.scrollIntoView({ block: 'start' });
+  }, [notificationId]);
   const pageValue = Number(params.get('page') ?? 0);
   const filters: NotificationFilters = {
+    size: 5,
     page: Number.isSafeInteger(pageValue) && pageValue >= 0 ? pageValue : 0,
     isRead:
       params.get('isRead') === 'true' ? true : params.get('isRead') === 'false' ? false : undefined,
-    type: notificationTypeSchema.safeParse(params.get('type')).data,
+    type:
+      params.get('type') === 'MESSAGE_CREATED'
+        ? undefined
+        : notificationTypeSchema.safeParse(params.get('type')).data,
   };
   const list = useNotifications(filters);
   const count = useUnreadCount();
@@ -57,13 +66,12 @@ export function NotificationsPage() {
   }
   return (
     <UserLayout>
-      <header className="user-page-heading">
+      <header className="user-page-heading notification-heading">
         <div>
           <small>CẬP NHẬT MỖI NGÀY</small>
           <h1>
             Thông báo {count.data && <span className="notification-count">{count.data.count}</span>}
           </h1>
-          <p>Không bỏ lỡ những cập nhật quan trọng của bạn.</p>
         </div>
         <div className="notification-header-actions">
           {unreadIdsOnPage.length > 0 && (
@@ -116,11 +124,13 @@ export function NotificationsPage() {
             onChange={(event) => change('type', event.target.value)}
           >
             <option value="">Tất cả loại</option>
-            {notificationTypeSchema.options.map((type) => (
-              <option key={type} value={type}>
-                {notificationTypeLabels[type]}
-              </option>
-            ))}
+            {notificationTypeSchema.options
+              .filter((type) => type !== 'MESSAGE_CREATED')
+              .map((type) => (
+                <option key={type} value={type}>
+                  {notificationTypeLabels[type]}
+                </option>
+              ))}
           </select>
         </label>
       </section>
@@ -189,7 +199,7 @@ export function NotificationsPage() {
             </button>
           </div>
         </section>
-        <section className="notification-detail" aria-label="Chi tiết thông báo">
+        <section ref={detailRef} className="notification-detail" aria-label="Chi tiết thông báo">
           {notificationId ? (
             <NotificationDetail
               key={notificationId}
@@ -215,6 +225,13 @@ function NotificationDetail({ id, back }: { id: string; back: string }) {
   const query = useNotification(id);
   const mark = useMarkRead();
   const item = query.data;
+  const requested = useRef(false);
+  const { mutate } = mark;
+  useEffect(() => {
+    if (item?.status !== 'UNREAD' || requested.current) return;
+    requested.current = true;
+    mutate(id);
+  }, [id, item?.status, mutate]);
   return (
     <>
       <Link className="notification-back" to={back}>
@@ -234,34 +251,9 @@ function NotificationDetail({ id, back }: { id: string; back: string }) {
             <h2>{humanizeSystemText(item.title)}</h2>
             <time dateTime={item.createdAt}>{notificationDate(item.createdAt)}</time>
             <p className="notification-content">{humanizeSystemText(item.content)}</p>
-            {item.status === 'UNREAD' ? (
-              <button
-                className="user-primary"
-                disabled={mark.isPending}
-                onClick={() => mark.mutate(id)}
-              >
-                {mark.isPending ? (
-                  'Đang cập nhật…'
-                ) : (
-                  <>
-                    <UiIcon name="check" size={16} /> Đánh dấu đã đọc
-                  </>
-                )}
-              </button>
-            ) : (
-              <p className="user-success">
-                <UiIcon name="check" size={16} /> Đã đọc{' '}
-                {item.readAt && notificationDate(item.readAt)}
-              </p>
-            )}
             {mark.error && (
               <p className="user-alert" role="alert">
                 {mark.error.message}
-              </p>
-            )}
-            {mark.isSuccess && (
-              <p className="user-success" role="status">
-                Đã đánh dấu thông báo đã đọc.
               </p>
             )}
             {(() => {

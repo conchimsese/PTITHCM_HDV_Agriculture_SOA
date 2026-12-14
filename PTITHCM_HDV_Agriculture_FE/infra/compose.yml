@@ -205,11 +205,20 @@ services:
       OUTBOX_EMAIL_ENABLED: "false"
       PROFILE_BOOTSTRAP_ENABLED: "false"
       REPUTATION_CONSUMER_ENABLED: "false"
-      MAIL_HOST: user-mail
-      MAIL_PORT: 1025
-      MAIL_FROM: user-service@localhost
-      MAIL_SMTP_AUTH: "false"
-      MAIL_STARTTLS: "false"
+      MAIL_HOST: ${MAIL_HOST:-user-mail}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-user-service@localhost}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      ESMS_API_KEY: ${ESMS_API_KEY:-}
+      ESMS_SECRET_KEY: ${ESMS_SECRET_KEY:-}
+      ESMS_BRANDNAME: ${ESMS_BRANDNAME:-}
+      ESMS_SMS_TYPE: ${ESMS_SMS_TYPE:-}
+      ESMS_SANDBOX: ${ESMS_SANDBOX:-0}
+      ESMS_API_URL: ${ESMS_API_URL:-https://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/}
+      ESMS_CONTENT_TEMPLATE: ${ESMS_CONTENT_TEMPLATE:-{otp} la ma xac minh tai khoan Ruong Lua Viet cua ban. Ma co hieu luc trong 10 phut.}
       JWT_PRIVATE_KEY_PATH: /run/user-secrets/private.pem
       JWT_PUBLIC_KEY_PATH: /run/user-secrets/public.pem
       JWT_KEY_ID: ${JWT_KEY_ID:-local-2026-10-18}

@@ -212,3 +212,78 @@ time,
     gap: 22px;
   }
 }
+
+@media (min-width: 901px) {
+  .workspace-frame > .workspace-menu {
+    position: sticky;
+    top: 82px;
+    max-height: calc(100dvh - 94px);
+    overflow-y: auto;
+  }
+  .season-dashboard-aside {
+    position: sticky;
+    top: 82px;
+    max-height: calc(100dvh - 94px);
+    overflow-y: auto;
+  }
+}
+.chat-unread-dot {
+  display: inline-block;
+  background: #ad3535;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-inline: 5px;
+  flex-shrink: 0;
+}
+html:has(.chat-contract-dialog[open]) {
+  overflow: hidden;
+}
+.chat-contract-dialog {
+  box-sizing: border-box;
+  width: min(900px, calc(100% - 24px));
+  max-height: min(88dvh, 880px);
+  padding: 0;
+  border: 1px solid #dce6dd;
+  border-radius: 18px;
+  color: #182820;
+  background: white;
+  overflow: auto;
+  box-shadow: 0 20px 60px #123b2c33;
+}
+.chat-contract-dialog::backdrop {
+  background: rgb(21 35 27 / 52%);
+}
+.chat-contract-dialog-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: white;
+  border-bottom: 1px solid #dce6dd;
+}
+.chat-contract-dialog-heading h2 {
+  margin: 0;
+  font-size: clamp(16px, 3vw, 21px);
+}
+.chat-contract-dialog-body {
+  padding: clamp(12px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+.quick-offer-chips output {
+  min-width: 3ch;
+  text-align: center;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+.trading-page .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}

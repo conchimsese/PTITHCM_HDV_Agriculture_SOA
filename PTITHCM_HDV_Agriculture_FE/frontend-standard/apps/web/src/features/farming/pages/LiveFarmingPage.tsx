@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { selectedPlotKey } from '../demo';
 import {
@@ -25,7 +25,17 @@ const COST_CATEGORY_PRESETS = [
 
 export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: string }) {
   const [plotId, selectPlot] = useState(() => sessionStorage.getItem(selectedPlotKey) ?? '');
+  const [seasonDialogOpen, setSeasonDialogOpen] = useState(false);
+  const seasonDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = seasonDialog.current;
+    if (!seasonDialogOpen || !element) return;
+    element.showModal();
+    return () => element.close();
+  }, [seasonDialogOpen]);
+
   const [seasonId, selectSeason] = useState('');
+  const [addingPlot, setAddingPlot] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [costCategory, setCostCategory] = useState('');
 
@@ -82,129 +92,23 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
             Đăng bán lúa từ mùa vụ này →
           </Link>
         )}
+        {page === 'plots' && (
+          <button
+            type="button"
+            className="farm-primary"
+            aria-expanded={addingPlot}
+            aria-controls="new-plot-form"
+            onClick={() => setAddingPlot((open) => !open)}
+          >
+            {addingPlot ? 'Đóng biểu mẫu' : '+ Thêm ruộng'}
+          </button>
+        )}
       </header>
-
-      {successMsg && (
-        <p className="farm-success" role="status">
-          {successMsg}
-        </p>
-      )}
-      {errors.map((error, index) => (
-        <p className="farm-error" key={index} role="alert">
-          {error?.message}
-        </p>
-      ))}
-      {plots.isPending && <p role="status">Đang tải danh sách thửa ruộng…</p>}
-
-      {plots.data?.items.length ? (
-        <section className="farm-card farm-selector">
-          <label>
-            Ruộng đang theo dõi ({plots.data.items.length})
-            <select
-              value={plot?.plotId ?? ''}
-              onChange={(event) => {
-                sessionStorage.setItem(selectedPlotKey, event.target.value);
-                selectPlot(event.target.value);
-                selectSeason('');
-                setSuccessMsg('');
-              }}
-            >
-              {plots.data.items.map((item) => (
-                <option key={item.plotId} value={item.plotId}>
-                  {item.name} · {item.location}
-                </option>
-              ))}
-            </select>
-            {plot && (
-              <small className="tabular-nums">
-                {[plot.area ? `Diện tích ${formatArea(Number(plot.area))}` : null, plot.location]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-            )}
-          </label>
-          <label>
-            Mùa vụ ({seasons.data?.items.length ?? 0})
-            <select
-              value={season?.cropSeasonId ?? ''}
-              onChange={(event) => {
-                selectSeason(event.target.value);
-                setSuccessMsg('');
-              }}
-            >
-              {!season && (
-                <option value="">{seasons.isFetching ? 'Đang tải…' : 'Chưa có mùa vụ'}</option>
-              )}
-              {seasons.data?.items.map((item) => (
-                <option key={item.cropSeasonId} value={item.cropSeasonId}>
-                  {item.seasonName} ({item.cropType})
-                </option>
-              ))}
-            </select>
-            {season && (
-              <small>
-                {[
-                  `Giống ${season.cropType}`,
-                  season.expectedYield != null
-                    ? `Dự kiến ${formatYield(Number(season.expectedYield))}`
-                    : null,
-                  season.status ? (seasonStatusLabels[season.status] ?? season.status) : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-            )}
-          </label>
-        </section>
-      ) : (
-        !plots.isPending && (
-          <section className="farm-card farm-empty-state">
-            <h2>Chưa có thửa ruộng nào</h2>
-            <p>
-              Hãy thêm thửa ruộng đầu tiên bên dưới để bắt đầu tạo mùa vụ, ghi nhật ký và đăng bán
-              lúa.
-            </p>
-          </section>
-        )
-      )}
-
-      {page === 'plots' ? (
-        <>
-          {plots.data?.items.length ? (
-            <section className="farm-card">
-              <h2>Danh sách thửa ruộng</h2>
-              <ul className="farm-entries">
-                {plots.data.items.map((item) => (
-                  <li key={item.plotId}>
-                    <div>
-                      <strong>{item.name}</strong>
-                      <small className="tabular-nums">
-                        {item.location}
-                        {item.area ? ` · ${formatArea(Number(item.area))}` : ''}
-                      </small>
-                    </div>
-                    <button
-                      type="button"
-                      className={
-                        item.plotId === plot?.plotId ? 'farm-chip-btn active' : 'farm-chip-btn'
-                      }
-                      onClick={() => {
-                        sessionStorage.setItem(selectedPlotKey, item.plotId);
-                        selectPlot(item.plotId);
-                        selectSeason('');
-                      }}
-                    >
-                      {item.plotId === plot?.plotId ? 'Đang chọn' : 'Chọn ruộng'}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
+      <div id="new-plot-form" hidden={page !== 'plots' || !addingPlot}>
+        {page === 'plots' && addingPlot && (
           <FarmingForm
             title="Thêm thửa ruộng mới"
-            defaultOpen={!plots.data?.items.length}
+            defaultOpen
             busy={save.isPending}
             submit={async (fields) => {
               await save.mutateAsync({
@@ -218,6 +122,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
                 },
               });
               setSuccessMsg('Đã thêm thửa ruộng mới.');
+              setAddingPlot(false);
             }}
           >
             <label>
@@ -248,7 +153,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
             </div>
             <div className="farm-form-row">
               <label>
-                Vĩ độ (Latitude)
+                Vĩ độ
                 <input
                   name="latitude"
                   required
@@ -260,7 +165,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
                 />
               </label>
               <label>
-                Kinh độ (Longitude)
+                Kinh độ
                 <input
                   name="longitude"
                   required
@@ -273,66 +178,247 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
               </label>
             </div>
           </FarmingForm>
+        )}
+      </div>
 
-          {plot && (
-            <FarmingForm
-              key={plot.plotId}
-              title={`Tạo mùa vụ cho "${plot.name}"`}
-              defaultOpen={!seasons.data?.items.length}
-              busy={save.isPending}
-              submit={async (fields) => {
-                await save.mutateAsync({
-                  path: '/api/v1/plots/' + encodeURIComponent(plot.plotId) + '/crop-seasons',
-                  body: {
-                    seasonName: String(fields.seasonName ?? '').trim(),
-                    cropType: String(fields.cropType ?? '').trim(),
-                    startDate: String(fields.startDate ?? ''),
-                    expectedYield: Number(fields.expectedYield),
-                  },
-                });
-                setSuccessMsg('Đã tạo mùa vụ mới.');
-              }}
-            >
-              <div className="farm-form-row">
-                <label>
-                  Tên mùa vụ
-                  <input
-                    name="seasonName"
-                    required
-                    maxLength={100}
-                    placeholder="Vụ Đông Xuân 2026"
-                  />
-                </label>
-                <label>
-                  Giống lúa
-                  <input
-                    name="cropType"
-                    required
-                    maxLength={100}
-                    placeholder="ST25, OM18, Jasmine 85…"
-                  />
-                </label>
-              </div>
-              <div className="farm-form-row">
-                <label>
-                  Ngày bắt đầu
-                  <input name="startDate" required type="date" defaultValue={todayIso} />
-                </label>
-                <label>
-                  Sản lượng dự kiến (kg)
-                  <input
-                    name="expectedYield"
-                    required
-                    type="number"
-                    min="0"
-                    step="any"
-                    placeholder="4500"
-                  />
-                </label>
-              </div>
-            </FarmingForm>
+      {successMsg && (
+        <p className="farm-success" role="status">
+          {successMsg}
+        </p>
+      )}
+      {errors.map((error, index) => (
+        <p className="farm-error" key={index} role="alert">
+          {error?.message}
+        </p>
+      ))}
+      {plots.isPending && <p role="status">Đang tải danh sách thửa ruộng…</p>}
+
+      {plots.data?.items.length ? (
+        <div className={page === 'plots' ? 'farm-plot-workspace' : undefined}>
+          {page === 'plots' && (
+            <section className="farm-card farm-plot-list">
+              <h2>Ruộng của tôi</h2>
+              <ul className="farm-entries">
+                {plots.data.items.map((item) => (
+                  <li key={item.plotId}>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <small className="tabular-nums">
+                        {item.location}
+                        {item.area ? ` · ${formatArea(Number(item.area))}` : ''}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className={
+                        item.plotId === plot?.plotId ? 'farm-chip-btn active' : 'farm-chip-btn'
+                      }
+                      aria-pressed={item.plotId === plot?.plotId}
+                      onClick={() => {
+                        sessionStorage.setItem(selectedPlotKey, item.plotId);
+                        selectPlot(item.plotId);
+                        selectSeason('');
+                      }}
+                    >
+                      {item.plotId === plot?.plotId ? 'Đang chọn' : 'Chọn ruộng'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-        </>
+          <section
+            className={page === 'plots' ? 'farm-card farm-plot-detail' : 'farm-card farm-selector'}
+          >
+            {page === 'plots' && plot && (
+              <div className="farm-heading">
+                <div>
+                  <h2>{plot.name}</h2>
+                  <p>
+                    {plot.location}
+                    {plot.area ? ' · ' + formatArea(Number(plot.area)) : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="farm-primary"
+                  disabled={seasons.isPending || seasons.isError}
+                  onClick={() => setSeasonDialogOpen(true)}
+                >
+                  {season ? '+ Tạo mùa vụ' : 'Tạo mùa vụ đầu tiên'}
+                </button>
+              </div>
+            )}
+            <label className={page === 'plots' ? 'farm-mobile-plot-picker' : undefined}>
+              Ruộng đang theo dõi ({plots.data.items.length})
+              <select
+                value={plot?.plotId ?? ''}
+                onChange={(event) => {
+                  sessionStorage.setItem(selectedPlotKey, event.target.value);
+                  selectPlot(event.target.value);
+                  selectSeason('');
+                  setSuccessMsg('');
+                }}
+              >
+                {plots.data.items.map((item) => (
+                  <option key={item.plotId} value={item.plotId}>
+                    {item.name} · {item.location}
+                  </option>
+                ))}
+              </select>
+              {plot && (
+                <small className="tabular-nums">
+                  {[plot.area ? `Diện tích ${formatArea(Number(plot.area))}` : null, plot.location]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              )}
+            </label>
+            <label>
+              Mùa vụ ({seasons.data?.items.length ?? 0})
+              <select
+                value={season?.cropSeasonId ?? ''}
+                onChange={(event) => {
+                  selectSeason(event.target.value);
+                  setSuccessMsg('');
+                }}
+              >
+                {!season && (
+                  <option value="">{seasons.isFetching ? 'Đang tải…' : 'Chưa có mùa vụ'}</option>
+                )}
+                {seasons.data?.items.map((item) => (
+                  <option key={item.cropSeasonId} value={item.cropSeasonId}>
+                    {item.seasonName} ({item.cropType})
+                  </option>
+                ))}
+              </select>
+              {season && (
+                <small>
+                  {[
+                    `Giống ${season.cropType}`,
+                    season.expectedYield != null
+                      ? `Dự kiến ${formatYield(Number(season.expectedYield))}`
+                      : null,
+                    season.status ? (seasonStatusLabels[season.status] ?? season.status) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              )}
+            </label>
+            {page === 'plots' && season && (
+              <div className="farm-links">
+                <Link to="/nhat-ky">Nhật ký canh tác →</Link>
+                <Link to="/chi-phi">Chi phí →</Link>
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        !plots.isPending && (
+          <section className="farm-card farm-empty-state">
+            <h2>Chưa có thửa ruộng nào</h2>
+            <p>
+              Hãy thêm thửa ruộng đầu tiên bằng nút Thêm ruộng để bắt đầu tạo mùa vụ, ghi nhật ký và
+              đăng bán lúa.
+            </p>
+          </section>
+        )
+      )}
+
+      {page === 'plots' ? (
+        seasonDialogOpen &&
+        plot && (
+          <dialog
+            ref={seasonDialog}
+            className="chat-contract-dialog farm-season-dialog"
+            aria-labelledby="farm-season-title"
+            onCancel={(event) => {
+              event.preventDefault();
+              setSeasonDialogOpen(false);
+            }}
+          >
+            <div className="chat-contract-dialog-heading">
+              <h2 id="farm-season-title">Tạo mùa vụ cho {plot.name}</h2>
+              <button
+                type="button"
+                className="farm-chip-btn"
+                disabled={save.isPending}
+                onClick={() => setSeasonDialogOpen(false)}
+              >
+                Đóng
+              </button>
+            </div>
+            <div className="chat-contract-dialog-body">
+              <FarmingForm
+                key={plot.plotId}
+                title="Thông tin mùa vụ"
+                submitLabel="Lưu mùa vụ"
+                defaultOpen
+                plain
+                busy={save.isPending}
+                submit={async (fields) => {
+                  const created = await save.mutateAsync({
+                    path: '/api/v1/plots/' + encodeURIComponent(plot.plotId) + '/crop-seasons',
+                    body: {
+                      seasonName: String(fields.seasonName ?? '').trim(),
+                      cropType: String(fields.cropType ?? '').trim(),
+                      startDate: String(fields.startDate ?? ''),
+                      expectedYield: Number(fields.expectedYield),
+                    },
+                  });
+                  if (
+                    created &&
+                    typeof created === 'object' &&
+                    'cropSeasonId' in created &&
+                    typeof created.cropSeasonId === 'string'
+                  )
+                    selectSeason(created.cropSeasonId);
+                  setSeasonDialogOpen(false);
+                  setSuccessMsg('Đã tạo mùa vụ mới.');
+                }}
+              >
+                <div className="farm-form-row">
+                  <label>
+                    Tên mùa vụ
+                    <input
+                      name="seasonName"
+                      required
+                      maxLength={100}
+                      placeholder="Vụ Đông Xuân 2026"
+                    />
+                  </label>
+                  <label>
+                    Giống lúa
+                    <input
+                      name="cropType"
+                      required
+                      maxLength={100}
+                      placeholder="ST25, OM18, Jasmine 85…"
+                    />
+                  </label>
+                </div>
+                <div className="farm-form-row">
+                  <label>
+                    Ngày bắt đầu
+                    <input name="startDate" required type="date" defaultValue={todayIso} />
+                  </label>
+                  <label>
+                    Sản lượng dự kiến (kg)
+                    <input
+                      name="expectedYield"
+                      required
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="4500"
+                    />
+                  </label>
+                </div>
+              </FarmingForm>
+            </div>
+          </dialog>
+        )
       ) : season ? (
         <>
           <FarmingForm
@@ -510,6 +596,7 @@ function FarmingForm({
   submitLabel,
   busy,
   defaultOpen = false,
+  plain = false,
   submit,
   children,
 }: {
@@ -517,30 +604,36 @@ function FarmingForm({
   submitLabel?: string;
   busy: boolean;
   defaultOpen?: boolean;
+  plain?: boolean;
   submit: (body: Record<string, FormDataEntryValue>) => Promise<unknown>;
   children: ReactNode;
 }) {
-  return (
+  const form = (
+    <form
+      className="farm-form"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        try {
+          await submit(Object.fromEntries(new FormData(form)));
+          form.reset();
+        } catch {
+          /* Error alert rendered above. */
+        }
+      }}
+    >
+      {children}
+      <button className="farm-primary" disabled={busy}>
+        {busy ? 'Đang lưu…' : (submitLabel ?? title)}
+      </button>
+    </form>
+  );
+  return plain ? (
+    form
+  ) : (
     <details className="farm-card farm-details" open={defaultOpen}>
       <summary>{title}</summary>
-      <form
-        className="farm-form"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const form = event.currentTarget;
-          try {
-            await submit(Object.fromEntries(new FormData(form)));
-            form.reset();
-          } catch {
-            /* Error alert rendered above. */
-          }
-        }}
-      >
-        {children}
-        <button className="farm-primary" disabled={busy}>
-          {busy ? 'Đang lưu…' : (submitLabel ?? title)}
-        </button>
-      </form>
+      {form}
     </details>
   );
 }

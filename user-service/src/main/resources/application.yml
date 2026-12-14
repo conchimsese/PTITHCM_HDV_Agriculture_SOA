@@ -122,6 +122,14 @@ user:
       - username: ${ADMIN_2_USERNAME:}
         email: ${ADMIN_2_EMAIL:}
         password: ${ADMIN_2_PASSWORD:}
+  sms:
+    api-key: ${ESMS_API_KEY:}
+    secret-key: ${ESMS_SECRET_KEY:}
+    brandname: ${ESMS_BRANDNAME:}
+    sms-type: ${ESMS_SMS_TYPE:}
+    sandbox: ${ESMS_SANDBOX:0}
+    api-url: ${ESMS_API_URL:https://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/}
+    content-template: ${ESMS_CONTENT_TEMPLATE:{otp} la ma xac minh tai khoan Ruong Lua Viet cua ban. Ma co hieu luc trong 10 phut.}
   internal:
     # Each configured caller is allowed ONLY GET access-state. Empty = disabled.
     keys:

@@ -67,4 +67,27 @@ describe('User DTO boundaries', () => {
     expect(() => api.avatar('https://untrusted.example/avatar')).toThrow();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it('accepts phone-only user profiles where email is null', async () => {
+    const { api } = setup({
+      accountId: id,
+      username: '0912345678',
+      email: null,
+      role: 'FARMER',
+      status: 'ACTIVE',
+      createdAt: '2026-01-01',
+      emailVerifiedAt: '2026-01-01',
+      profile: {
+        fullName: 'Nông dân A',
+        phone: '0912345678',
+        address: null,
+        province: null,
+        district: null,
+        avatarUrl: null,
+      },
+    });
+    const profile = await api.me();
+    expect(profile.email).toBeNull();
+    expect(profile.profile?.phone).toBe('0912345678');
+  });
 });

@@ -18,8 +18,8 @@ public class NotificationTemplateEngine {
             );
 
             case OFFER_ACCEPTED -> NotificationTemplateResult.of(
-                    "Offer đã được chấp nhận",
-                    "Offer của bạn đã được chấp nhận. Cuộc trò chuyện đã được tạo."
+                    "Báo giá đã được chấp nhận",
+                    "Báo giá của bạn đã được chấp nhận. Cuộc trò chuyện đã được tạo."
             );
 
             case MESSAGE_CREATED -> NotificationTemplateResult.of(

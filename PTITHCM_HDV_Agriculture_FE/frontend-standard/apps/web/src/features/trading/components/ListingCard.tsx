@@ -65,9 +65,7 @@ export function ListingCard({ listing, userCoords, currentUserId, onMakeOffer }:
           </span>
           <div>
             <h3 className="produce-title">{listing.seedType}</h3>
-            <span className="farmer-ref">
-              Nhà nông xác thực · #{listing.farmerId.slice(-4).toUpperCase()}
-            </span>
+            <span className="farmer-ref">Nhà nông xác thực</span>
           </div>
         </div>
         <span className={`status-pill ${currentStatus.className}`}>{currentStatus.label}</span>

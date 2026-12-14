@@ -105,7 +105,7 @@ export function ListingDetailPage() {
           {isOwner ? 'Bài đăng của tôi' : 'Thị trường'}
         </Link>
         <span aria-hidden="true">/</span>
-        <span>Chi tiết sản phẩm ({listing.listingId.slice(0, 8)}…)</span>
+        <span>Chi tiết sản phẩm</span>
       </nav>
 
       {/* Just Created Success Alert */}
@@ -125,7 +125,6 @@ export function ListingDetailPage() {
             </span>
             <div>
               <h1>{listing.seedType}</h1>
-              <span className="detail-id">Mã bài đăng: {listing.listingId}</span>
             </div>
           </div>
           <div className="detail-status-pill-group">
@@ -302,34 +301,6 @@ export function ListingDetailPage() {
         </div>
 
         {/* Collapsible Technical Reference (Progressive Disclosure) */}
-        <details className="technical-snapshot-box">
-          <summary
-            style={{
-              cursor: 'pointer',
-              fontWeight: 650,
-              color: '#164735',
-              minHeight: '44px',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
-            Thông tin đối chiếu mã ruộng &amp; mùa vụ (kỹ thuật)
-          </summary>
-          <p className="snapshot-desc" style={{ marginTop: '8px' }}>
-            Thông tin giống lúa, sản lượng dự kiến và tọa độ được lưu cố định theo thửa ruộng tại
-            thời điểm nông dân đăng bán.
-          </p>
-          <div className="snapshot-ids-row">
-            <div className="id-tag">
-              <span>Mã thửa ruộng (plotId):</span>
-              <code>{listing.plotId}</code>
-            </div>
-            <div className="id-tag">
-              <span>Mã mùa vụ (cropSeasonId):</span>
-              <code>{listing.cropSeasonId}</code>
-            </div>
-          </div>
-        </details>
       </div>
 
       {/* Offer Submission Modal for Traders */}

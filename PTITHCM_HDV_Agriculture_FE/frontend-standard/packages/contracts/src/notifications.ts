@@ -37,7 +37,12 @@ export const markReadSchema = z.object({
   readAt: z.string(),
 });
 export type Notification = z.infer<typeof notificationSchema>;
-export type NotificationFilters = { page: number; isRead?: boolean; type?: NotificationType };
+export type NotificationFilters = {
+  page: number;
+  size?: number;
+  isRead?: boolean;
+  type?: NotificationType;
+};
 export const notificationTypeLabels: Record<NotificationType, string> = {
   OFFER_CREATED: 'Báo giá mới',
   OFFER_ACCEPTED: 'Báo giá được chấp nhận',

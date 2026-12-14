@@ -1,3 +1,4 @@
+import { ApiError } from '@agri/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCreateListing } from '../hooks/useCreateListing';
@@ -168,12 +169,12 @@ export function CreateListingForm() {
     let cleanPrice = priceInput.trim();
 
     if (!UUID_REGEX.test(cleanPlotId)) {
-      setValidationError('Vui lòng chọn thửa ruộng hợp lệ (định dạng UUID).');
+      setValidationError('Vui lòng chọn thửa ruộng hợp lệ.');
       return;
     }
 
     if (!UUID_REGEX.test(cleanCropSeasonId)) {
-      setValidationError('Vui lòng chọn mùa vụ canh tác hợp lệ (định dạng UUID).');
+      setValidationError('Vui lòng chọn mùa vụ canh tác hợp lệ.');
       return;
     }
 
@@ -219,9 +220,11 @@ export function CreateListingForm() {
   const errorMessage =
     validationError ||
     (createListingMutation.error
-      ? createListingMutation.error.message.includes('SNAPSHOT_INCOMPLETE')
+      ? createListingMutation.error instanceof ApiError &&
+        createListingMutation.error.code === 'SNAPSHOT_INCOMPLETE'
         ? 'Mùa vụ canh tác này chưa hoàn thiện thông tin (giống lúa, sản lượng hoặc tọa độ ruộng). Vui lòng bổ sung dữ liệu canh tác trước khi đăng bài.'
-        : createListingMutation.error.message.includes('DEPENDENCY_UNAVAILABLE')
+        : createListingMutation.error instanceof ApiError &&
+            createListingMutation.error.code === 'DEPENDENCY_UNAVAILABLE'
           ? 'Không kết nối được dịch vụ canh tác. Vui lòng kiểm tra lại sau.'
           : createListingMutation.error.message
       : null);
@@ -362,57 +365,6 @@ export function CreateListingForm() {
             </>
           )}
 
-          <details open={isDemo}>
-            <summary
-              style={{
-                cursor: 'pointer',
-                fontWeight: 600,
-                minHeight: '44px',
-                display: 'flex',
-                alignItems: 'center',
-              }}
-            >
-              {isDemo ? 'Mã thửa ruộng & mùa vụ' : 'Thông tin kỹ thuật (mã thửa & mùa vụ)'}
-            </summary>
-            <div style={{ display: 'grid', gap: '14px', paddingTop: '10px' }}>
-              <label className="form-field">
-                <span className="field-label">
-                  Mã thửa ruộng (plotId) <span className="required">*</span>
-                </span>
-                <input
-                  type="text"
-                  name="plotId"
-                  value={resolvedPlotId}
-                  onChange={(e) => {
-                    setPlotId(e.target.value);
-                    setValidationError(null);
-                  }}
-                  placeholder="Ví dụ: 3fa85f64-5717-4562-b3fc-2c963f66afa6"
-                  required
-                  className="form-input monospace"
-                />
-              </label>
-
-              <label className="form-field">
-                <span className="field-label">
-                  Mã mùa vụ thu hoạch (cropSeasonId) <span className="required">*</span>
-                </span>
-                <input
-                  type="text"
-                  name="cropSeasonId"
-                  value={resolvedSeasonId}
-                  onChange={(e) => {
-                    setCropSeasonId(e.target.value);
-                    setValidationError(null);
-                  }}
-                  placeholder="Ví dụ: 7c9e6679-7425-40de-944b-e07fc1f90ae7"
-                  required
-                  className="form-input monospace"
-                />
-              </label>
-            </div>
-          </details>
-
           {/* Facebook-Style Produce Picture Composer (System Color & Format) */}
           <div className="form-field photo-upload-field">
             <div className="photo-label-row">
@@ -503,7 +455,7 @@ export function CreateListingForm() {
             {/* Expected Price */}
           <label className="form-field">
             <span className="field-label">
-              Giá mong muốn toàn bộ sản lượng (VND) <span className="required">*</span>
+              Giá mong muốn toàn bộ sản lượng <span className="required">*</span>
             </span>
             <div className="price-input-wrapper">
               <input

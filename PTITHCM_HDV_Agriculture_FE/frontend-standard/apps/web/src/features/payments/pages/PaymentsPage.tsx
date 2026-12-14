@@ -1,6 +1,14 @@
+import { tradingApi } from '../../../shared/api/runtime';
+import { useConversations } from '../../chat/hooks/useConversations';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { z } from 'zod';
 import type { DisputeDecisionBody } from '@agri/api-client';
 import { paymentsApi } from '../../../shared/api/modules';
@@ -49,19 +57,10 @@ function getContractStepProgress(status: string): { current: number; cancelled: 
 
 const contractStatusLabels: Record<string, string> = {
   CREATED: 'Mới tạo · chờ nông dân duyệt',
-  PENDING_DEPOSIT: 'Chờ thương lái nạp cọc mô phỏng 5%',
-  ACTIVE: 'Đang hiệu lực (đã giữ cọc mô phỏng)',
+  PENDING_DEPOSIT: 'Chờ nạp cọc',
+  ACTIVE: 'Đang hiệu lực',
   COMPLETED: 'Đã hoàn tất giao dịch',
   CANCELLED: 'Đã hủy',
-};
-
-const depositStatusLabels: Record<string, string> = {
-  PENDING: 'Chờ nạp cọc mô phỏng',
-  LOCKED: 'Đang giữ cọc mô phỏng',
-  RELEASABLE: 'Sẵn sàng hoàn cọc',
-  RELEASED: 'Đã giải ngân / hoàn cọc',
-  FORFEITED: 'Bị khấu trừ cọc do vi phạm',
-  REFUNDED: 'Đã hoàn trả cho thương lái',
 };
 
 const disputeStatusLabels: Record<string, string> = {
@@ -103,7 +102,16 @@ const traderViolations: { code: string; points: string; label: string }[] = [
 export function PaymentsPage() {
   const session = useAccount();
   const [searchParams] = useSearchParams();
-  const view = searchParams.get('view') ?? 'contracts';
+  const conversations = useConversations();
+  const linkedContracts = [
+    ...new Set(
+      conversations.data?.pages
+        .flatMap((page) => page.data)
+        .map((room) => room.contractId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const view = searchParams.get('view') === 'disputes' ? 'disputes' : 'contracts';
   const [lookup, setLookup] = useState('');
   const [lookupKind, setLookupKind] = useState<'contract' | 'dispute'>(
     view === 'disputes' ? 'dispute' : 'contract',
@@ -113,13 +121,7 @@ export function PaymentsPage() {
   const [invalidLookup, setInvalidLookup] = useState(false);
   const isAdmin = session?.role === 'ADMIN';
 
-  const deposits = useInfiniteQuery({
-    queryKey: ['payments', session?.accountId, 'deposits'],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam, signal }) => paymentsApi.deposits(pageParam, signal),
-    getNextPageParam: (p) => p.nextCursor ?? undefined,
-    enabled: !!session?.tokens && !isAdmin,
-  });
+  const deposits = useDisputeDeposits();
 
   const adminDisputes = useInfiniteQuery({
     queryKey: ['payments', session?.accountId, 'admin-disputes', adminStatus],
@@ -130,28 +132,21 @@ export function PaymentsPage() {
     enabled: !!session?.tokens && isAdmin,
   });
 
+  const contractIds =
+    !isAdmin && view === 'contracts'
+      ? [...new Set([...linkedContracts, ...depositContractIds(deposits)])]
+      : [];
+  const contractResults = usePaymentContracts(contractIds);
+
   const pageTitle = isAdmin
     ? 'Quản lý tranh chấp & quyết định'
-    : view === 'deposits'
-      ? 'Tiền cọc mô phỏng 5%'
-      : view === 'disputes'
-        ? 'Tranh chấp hợp đồng'
-        : 'Hợp đồng & tiền cọc mô phỏng';
+    : view === 'disputes'
+      ? 'Tranh chấp hợp đồng'
+      : 'Hợp đồng';
 
   return (
     <>
       <h1>{pageTitle}</h1>
-      <div className="sim-notice" role="note">
-        <UiIcon name="info" size={18} />
-        <div>
-          <strong>Cọc mô phỏng (môi trường thử):</strong>{' '}
-          {isAdmin
-            ? 'Tài khoản quản trị xem xét hồ sơ tranh chấp độc lập và đưa ra quyết định xử lý tiền cọc mô phỏng 5% cùng điểm uy tín.'
-            : view === 'disputes'
-              ? 'Mở hoặc theo dõi hồ sơ tranh chấp từ chi tiết hợp đồng bên dưới. Tiền cọc 5% trên ứng dụng chỉ phục vụ môi trường thử nghiệm.'
-              : 'Khoản cọc 5% trong ứng dụng chỉ mang tính mô phỏng phục vụ môi trường thử nghiệm. Tiền mua lúa thanh toán trực tiếp ngoài ứng dụng.'}
-        </div>
-      </div>
 
       {isAdmin ? (
         <section className="panel">
@@ -177,9 +172,9 @@ export function PaymentsPage() {
           >
             {[
               { value: '', label: 'Tất cả' },
-              { value: 'OPEN', label: 'Chờ tiếp nhận (OPEN)' },
+              { value: 'OPEN', label: 'Chờ tiếp nhận' },
               { value: 'UNDER_REVIEW', label: 'Đang xem xét (UNDER_REVIEW)' },
-              { value: 'RESOLVED', label: 'Đã giải quyết (RESOLVED)' },
+              { value: 'RESOLVED', label: 'Đã giải quyết' },
             ].map((tab) => (
               <button
                 key={tab.value}
@@ -212,7 +207,7 @@ export function PaymentsPage() {
               <article className="room-link" key={item.disputeId} style={{ display: 'block' }}>
                 <div className="actions" style={{ justifyContent: 'space-between' }}>
                   <Link to={'/payments/disputes/' + item.disputeId}>
-                    Hồ sơ #{item.disputeId.slice(0, 8)} · {item.reasonCode}
+                    Hồ sơ TC-{item.disputeId.slice(-6).toUpperCase()} · {item.reasonCode}
                   </Link>
                   <span className={`status-pill ${depositStatusTone(item.status)}`}>
                     {disputeStatusLabels[item.status] ?? item.status}
@@ -220,7 +215,7 @@ export function PaymentsPage() {
                 </div>
                 <p style={{ margin: '6px 0' }}>{item.description}</p>
                 <small className="muted tabular-nums">
-                  Hợp đồng #{item.contractId.slice(0, 8)} ·{' '}
+                  Hợp đồng HĐ-{item.contractId.slice(-6).toUpperCase()} ·{' '}
                   {item.depositHold ? 'Đang giữ cọc mô phỏng' : 'Không giữ cọc'}
                   {item.outcome ? ` · Kết quả: ${item.outcome}` : ''}
                 </small>
@@ -236,146 +231,338 @@ export function PaymentsPage() {
             </button>
           )}
         </section>
+      ) : view === 'disputes' ? (
+        <DisputeWorkspace deposits={deposits} />
       ) : (
         <section className="panel">
-          <div
-            className="actions"
-            style={{ justifyContent: 'space-between', marginBottom: '12px' }}
-          >
-            <h2 style={{ margin: 0 }}>
-              {view === 'disputes'
-                ? 'Chọn hợp đồng để xem hoặc mở tranh chấp'
-                : 'Lịch sử hợp đồng & cọc mô phỏng (môi trường thử)'}
-            </h2>
-            <button
-              type="button"
-              className="secondary"
-              disabled={deposits.isFetching}
-              onClick={() => void deposits.refetch()}
-            >
-              Làm mới
-            </button>
-          </div>
-          {deposits.isPending && <p role="status">Đang tải danh sách hợp đồng &amp; cọc…</p>}
-          {deposits.error && (
-            <div className="error" role="alert">
-              <p style={{ margin: '0 0 8px' }}>{deposits.error.message}</p>
-              <button type="button" onClick={() => void deposits.refetch()}>
+          <h2>Lịch sử hợp đồng</h2>
+          {(deposits.isPending ||
+            conversations.isPending ||
+            contractResults.some((result) => result.isPending)) && (
+            <p role="status">Đang tải hợp đồng…</p>
+          )}
+          {(deposits.isError ||
+            conversations.isError ||
+            contractResults.some((result) => result.isError)) && (
+            <div role="alert">
+              <p>Không tải được đầy đủ hợp đồng.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  void deposits.refetch();
+                  void conversations.refetch();
+                  contractResults.forEach((result) => {
+                    if (result.isError) void result.refetch();
+                  });
+                }}
+              >
                 Thử lại
               </button>
             </div>
           )}
-          {deposits.data?.pages[0]?.data.length === 0 && (
+          {deposits.isSuccess && conversations.isSuccess && !contractIds.length && (
             <p className="muted">
-              Chưa có hợp đồng hoặc tiền cọc mô phỏng nào. Bạn có thể soạn hợp đồng trực tiếp từ một
-              cuộc trò chuyện đã chấp nhận báo giá.
+              Chưa có hợp đồng. Bạn có thể soạn hợp đồng trong cuộc trò chuyện sau khi báo giá được
+              chấp nhận.
             </p>
           )}
-          {deposits.data?.pages
-            .flatMap((p) => p.data)
-            .map((d) => (
-              <article className="room-link" key={d.paymentTrackingId} style={{ display: 'block' }}>
-                <div className="actions" style={{ justifyContent: 'space-between' }}>
-                  <Link to={'/payments/contracts/' + d.contractId}>
-                    Hợp đồng #{d.contractId.slice(0, 8)} →
-                  </Link>
-                  <strong className="tabular-nums">
-                    {formatVND(d.depositAmount)} (cọc mô phỏng)
-                  </strong>
-                </div>
-                <div
-                  className="actions"
-                  style={{ justifyContent: 'space-between', marginTop: '8px' }}
-                >
-                  <span className={`status-pill ${depositStatusTone(d.status)}`}>
-                    {depositStatusLabels[d.status] ?? d.status}
-                  </span>
-                </div>
-              </article>
-            ))}
-          {deposits.hasNextPage && (
+          {contractResults.map(
+            ({ data: contract }) =>
+              contract && (
+                <article className="room-link" key={contract.contractId}>
+                  <div className="actions" style={{ justifyContent: 'space-between' }}>
+                    <Link to={'/payments/contracts/' + contract.contractId}>
+                      Hợp đồng HĐ-{contract.contractId.slice(-6).toUpperCase()}
+                    </Link>
+                    <span className={`status-pill ${depositStatusTone(contract.status)}`}>
+                      {contractStatusLabels[contract.status]}
+                    </span>
+                  </div>
+                  <p>
+                    Giá trị {formatVND(contract.totalAmount)} · Dự kiến giao{' '}
+                    {new Date(contract.deliveryDate).toLocaleDateString('vi-VN')}
+                  </p>
+                </article>
+              ),
+          )}
+          {(conversations.hasNextPage || deposits.hasNextPage) && (
             <button
-              style={{ marginTop: '12px' }}
-              disabled={deposits.isFetchingNextPage}
-              onClick={() => void deposits.fetchNextPage()}
+              type="button"
+              disabled={conversations.isFetchingNextPage || deposits.isFetchingNextPage}
+              onClick={() => {
+                if (conversations.hasNextPage) void conversations.fetchNextPage();
+                if (deposits.hasNextPage) void deposits.fetchNextPage();
+              }}
             >
-              Xem thêm
+              Xem thêm hợp đồng
             </button>
           )}
         </section>
       )}
-
-      <details className="lookup-details" open={invalidLookup || undefined}>
-        <summary className="lookup-summary">
-          <span className="lookup-summary-left">
-            <UiIcon name="search" size={16} />
-            {isAdmin
-              ? 'Mở nhanh theo mã hồ sơ tranh chấp (UUID)'
-              : 'Tra cứu nhanh theo mã hợp đồng hoặc tranh chấp (UUID)'}
-          </span>
-          <UiIcon name="chevron" size={16} />
-        </summary>
-        <form
-          className="lookup-inline-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const id = lookup.trim();
-            if (!z.uuid().safeParse(id).success) {
-              setInvalidLookup(true);
-              return;
-            }
-            const target =
-              isAdmin || lookupKind === 'dispute' ? '/payments/disputes/' : '/payments/contracts/';
-            void nav(target + id);
-          }}
-        >
-          {!isAdmin && view === 'disputes' && (
-            <label style={{ flex: '0 0 180px' }}>
-              Loại hồ sơ
-              <select
-                value={lookupKind}
-                onChange={(e) => setLookupKind(e.target.value as 'contract' | 'dispute')}
-              >
-                <option value="dispute">Tranh chấp</option>
-                <option value="contract">Hợp đồng</option>
-              </select>
+      {isAdmin && (
+        <details className="lookup-details" open={invalidLookup || undefined}>
+          <summary className="lookup-summary">
+            <span className="lookup-summary-left">
+              <UiIcon name="search" size={16} />
+              {isAdmin
+                ? 'Mở nhanh theo mã hồ sơ tranh chấp'
+                : 'Tra cứu nhanh theo mã hợp đồng hoặc tranh chấp'}
+            </span>
+            <UiIcon name="chevron" size={16} />
+          </summary>
+          <form
+            className="lookup-inline-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const id = lookup.trim();
+              if (!z.uuid().safeParse(id).success) {
+                setInvalidLookup(true);
+                return;
+              }
+              const target =
+                isAdmin || lookupKind === 'dispute'
+                  ? '/payments/disputes/'
+                  : '/payments/contracts/';
+              void nav(target + id);
+            }}
+          >
+            {!isAdmin && view === 'disputes' && (
+              <label style={{ flex: '0 0 180px' }}>
+                Loại hồ sơ
+                <select
+                  value={lookupKind}
+                  onChange={(e) => setLookupKind(e.target.value as 'contract' | 'dispute')}
+                >
+                  <option value="dispute">Tranh chấp</option>
+                  <option value="contract">Hợp đồng</option>
+                </select>
+              </label>
+            )}
+            <label>
+              {isAdmin || (!isAdmin && lookupKind === 'dispute') ? 'Mã tranh chấp' : 'Mã hợp đồng'}
+              <input
+                value={lookup}
+                placeholder="Ví dụ: 3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                onChange={(e) => {
+                  setLookup(e.target.value);
+                  setInvalidLookup(false);
+                }}
+                required
+                aria-invalid={invalidLookup}
+                aria-describedby={invalidLookup ? 'payment-lookup-error' : undefined}
+                autoComplete="off"
+                spellCheck={false}
+              />
             </label>
+            <button type="submit">Mở hồ sơ</button>
+          </form>
+          {invalidLookup && (
+            <p
+              id="payment-lookup-error"
+              className="error"
+              role="alert"
+              style={{ marginTop: '10px' }}
+            >
+              Mã chưa đúng định dạng. Kiểm tra mã rồi thử lại.
+            </p>
           )}
-          <label>
-            {isAdmin || (!isAdmin && lookupKind === 'dispute')
-              ? 'Mã tranh chấp (UUID)'
-              : 'Mã hợp đồng (UUID)'}
-            <input
-              value={lookup}
-              placeholder="Ví dụ: 3fa85f64-5717-4562-b3fc-2c963f66afa6"
-              onChange={(e) => {
-                setLookup(e.target.value);
-                setInvalidLookup(false);
-              }}
-              required
-              aria-invalid={invalidLookup}
-              aria-describedby={invalidLookup ? 'payment-lookup-error' : undefined}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </label>
-          <button type="submit">Mở hồ sơ</button>
-        </form>
-        {invalidLookup && (
-          <p id="payment-lookup-error" className="error" role="alert" style={{ marginTop: '10px' }}>
-            Mã chưa đúng định dạng UUID. Kiểm tra mã rồi thử lại.
-          </p>
-        )}
-      </details>
+        </details>
+      )}
     </>
   );
 }
 
-export function ContractPage() {
-  const { contractId = '' } = useParams();
+function useDisputeDeposits() {
+  const session = useAccount();
+  return useInfiniteQuery({
+    queryKey: ['payments', session?.accountId, 'deposits'],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => paymentsApi.deposits(pageParam, signal),
+    getNextPageParam: (p) => p.nextCursor ?? undefined,
+    enabled: !!session?.tokens && session.role !== 'ADMIN',
+  });
+}
+
+function depositContractIds(deposits: ReturnType<typeof useDisputeDeposits>) {
+  return deposits.data?.pages.flatMap((page) => page.data.map((item) => item.contractId)) ?? [];
+}
+
+function usePaymentContracts(ids: string[]) {
+  const session = useAccount();
+  return useQueries({
+    queries: [...new Set(ids)].map((id) => ({
+      queryKey: ['payments', session?.accountId, id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => paymentsApi.contract(id, signal),
+    })),
+  });
+}
+
+function DisputeWorkspace({ deposits }: { deposits: ReturnType<typeof useDisputeDeposits> }) {
   const session = useAccount();
   const cache = useQueryClient();
   const nav = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const results = usePaymentContracts(depositContractIds(deposits));
+  const contracts = results.flatMap((result) => (result.data ? [result.data] : []));
+  const eligible = contracts.filter(
+    (contract) => ['ACTIVE', 'COMPLETED'].includes(contract.status) && !contract.disputeSummary,
+  );
+  const disputes = contracts.flatMap((contract) =>
+    contract.disputeSummary ? [contract.disputeSummary] : [],
+  );
+  const loading = deposits.isPending || results.some((result) => result.isPending);
+  const failed = deposits.isError || results.some((result) => result.isError);
+  const open = useMutation({
+    mutationFn: ({
+      id,
+      reason,
+      description,
+    }: {
+      id: string;
+      reason: string;
+      description: string;
+    }) => paymentsApi.open(id, reason, description, []),
+    onSuccess: (data) => {
+      void cache.invalidateQueries({ queryKey: ['payments', session?.accountId] });
+      void nav('/payments/disputes/' + data.disputeId);
+    },
+  });
+
+  return (
+    <section className="panel">
+      <div className="actions" style={{ justifyContent: 'space-between' }}>
+        <h2>Hồ sơ tranh chấp</h2>
+        <button
+          type="button"
+          onClick={() => {
+            open.reset();
+            setCreating(true);
+          }}
+          disabled={creating}
+        >
+          + Tạo tranh chấp
+        </button>
+      </div>
+      {creating && (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            const description = String(values.get('description') ?? '').trim();
+            if (!description) {
+              const field = event.currentTarget.elements.namedItem('description');
+              if (field instanceof HTMLTextAreaElement) field.focus();
+              return;
+            }
+            open.mutate({
+              id: String(values.get('contract')),
+              reason: String(values.get('reason')),
+              description,
+            });
+          }}
+        >
+          <label>
+            Hợp đồng
+            <select name="contract" required defaultValue="">
+              <option value="" disabled>
+                Chọn hợp đồng
+              </option>
+              {eligible.map((contract) => (
+                <option key={contract.contractId} value={contract.contractId}>
+                  HĐ-{contract.contractId.slice(-6).toUpperCase()} ·{' '}
+                  {formatVND(contract.totalAmount)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!loading && !failed && !eligible.length && (
+            <p>Chưa có hợp đồng đủ điều kiện mở tranh chấp trong danh sách đã tải.</p>
+          )}
+          <label>
+            Lý do tranh chấp
+            <select name="reason" required defaultValue="DELIVERY_ISSUE">
+              <option value="DELIVERY_ISSUE">Chậm lịch thu hoạch / giao nhận lúa</option>
+              <option value="QUALITY_MISMATCH">Chất lượng / độ ẩm lúa không đúng thỏa thuận</option>
+              <option value="QUANTITY_SHORTAGE">Sản lượng cân thực tế lệch thỏa thuận</option>
+              <option value="PAYMENT_ISSUE">Vấn đề tiền cọc / thanh toán</option>
+              <option value="OTHER">Lý do khác</option>
+            </select>
+          </label>
+          <label>
+            Mô tả vấn đề phát sinh
+            <textarea
+              name="description"
+              required
+              rows={3}
+              maxLength={5000}
+              placeholder="Mô tả rõ thời gian, sự việc và yêu cầu xử lý…"
+            />
+          </label>
+
+          {open.error && (
+            <p className="error" role="alert">
+              {humanizeSystemText(open.error.message)}
+            </p>
+          )}
+          <div className="actions">
+            <button type="submit" disabled={open.isPending || !eligible.length}>
+              {open.isPending ? 'Đang tạo hồ sơ…' : 'Tạo hồ sơ tranh chấp'}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={open.isPending}
+              onClick={() => setCreating(false)}
+            >
+              Hủy
+            </button>
+          </div>
+        </form>
+      )}
+      {loading && <p role="status">Đang tải hồ sơ…</p>}
+      {failed && (
+        <div role="alert">
+          <p>Không tải được đầy đủ hồ sơ. Vui lòng thử lại.</p>
+          <button
+            type="button"
+            onClick={() => {
+              void deposits.refetch();
+              void cache.invalidateQueries({ queryKey: ['payments', session?.accountId] });
+            }}
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+      {!loading && !failed && !disputes.length && (
+        <p>Chưa có hồ sơ tranh chấp trong danh sách đã tải.</p>
+      )}
+      {disputes.map((dispute) => (
+        <article className="room-link" key={dispute.disputeId}>
+          <Link to={'/payments/disputes/' + dispute.disputeId}>
+            Hồ sơ TC-{dispute.disputeId.slice(-6).toUpperCase()}
+          </Link>
+          <span>{disputeStatusLabels[dispute.status] ?? dispute.status}</span>
+        </article>
+      ))}
+      {deposits.hasNextPage && (
+        <button
+          type="button"
+          disabled={deposits.isFetchingNextPage}
+          onClick={() => void deposits.fetchNextPage()}
+        >
+          Tải thêm hồ sơ và hợp đồng
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function ContractPage({ embeddedId }: { embeddedId?: string }) {
+  const route = useParams();
+  const contractId = embeddedId ?? route.contractId ?? '';
+  const session = useAccount();
+  const cache = useQueryClient();
   const contract = useQuery({
     queryKey: ['payments', session?.accountId, contractId],
     queryFn: ({ signal }) => paymentsApi.contract(contractId, signal),
@@ -390,15 +577,6 @@ export function ContractPage() {
       void cache.invalidateQueries({ queryKey: ['offers'] });
     },
   });
-  const open = useMutation({
-    mutationFn: ({ reason, description }: { reason: string; description: string }) =>
-      paymentsApi.open(contractId, reason, description, []),
-    onSuccess: (data) => {
-      void cache.invalidateQueries({ queryKey: ['payments', session?.accountId] });
-      void nav('/payments/disputes/' + data.disputeId);
-    },
-  });
-
   if (contract.isPending) return <p role="status">Đang tải hợp đồng…</p>;
   if (contract.error) {
     return (
@@ -417,25 +595,26 @@ export function ContractPage() {
   }
 
   const c = contract.data;
-  const farmer = session?.role === 'FARMER' && session.accountId === c.farmerId;
-  const trader = session?.role === 'TRADER' && session.accountId === c.traderId;
+  const farmer =
+    Boolean(embeddedId) && session?.role === 'FARMER' && session.accountId === c.farmerId;
+  const trader =
+    Boolean(embeddedId) && session?.role === 'TRADER' && session.accountId === c.traderId;
   const stepProgress = getContractStepProgress(c.status);
 
   return (
     <>
-      <div className="actions" style={{ marginBottom: '14px' }}>
-        <Link to="/payments">← Danh sách hợp đồng &amp; cọc</Link>
-      </div>
+      {!embeddedId && (
+        <div className="actions" style={{ marginBottom: '14px' }}>
+          <Link to="/payments">← Danh sách hợp đồng &amp; cọc</Link>
+        </div>
+      )}
       <section className="panel">
         <div
           className="actions"
           style={{ justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}
         >
           <div>
-            <h1 style={{ marginBottom: '4px' }}>Hợp đồng mùa vụ</h1>
-            <p className="muted tabular-nums" style={{ margin: 0 }}>
-              Mã hợp đồng: #{c.contractId.slice(0, 8)}…{c.contractId.slice(-4)}
-            </p>
+            <h1>Hợp đồng mùa vụ</h1>
           </div>
           <span className={`status-pill ${depositStatusTone(c.status)}`}>
             {contractStatusLabels[c.status] ?? c.status}
@@ -474,7 +653,7 @@ export function ContractPage() {
             <strong>{formatVND(c.totalAmount)}</strong>
           </div>
           <div className="contract-kpi-card">
-            <small>Cọc mô phỏng 5% (môi trường thử)</small>
+            <small>Tiền cọc 5%</small>
             <strong>{calcSimulatedDeposit5Percent(c.totalAmount)}</strong>
           </div>
           <div className="contract-kpi-card">
@@ -483,14 +662,6 @@ export function ContractPage() {
           </div>
         </div>
 
-        <div className="sim-notice" role="note">
-          <UiIcon name="info" size={18} />
-          <div>
-            <strong>Cọc mô phỏng (môi trường thử):</strong> Tiền cọc 5% trên tổng giá trị hợp đồng
-            được hệ thống tính mô phỏng; giao dịch thanh toán tiền mua lúa thực tế diễn ra ngoài ứng
-            dụng.
-          </div>
-        </div>
         <dl>
           <dt>Trạng thái</dt>
           <dd>{contractStatusLabels[c.status] ?? c.status}</dd>
@@ -506,7 +677,7 @@ export function ContractPage() {
         </div>
         {action.error && (
           <p className="error" role="alert" style={{ marginTop: '12px' }}>
-            {action.error.message} · Đã tải lại trạng thái, kiểm tra trước khi thử lại.
+            {action.variables === 'pay' ? 'Cọc không thành công' : action.error.message}
           </p>
         )}
         <div className="actions" style={{ marginTop: '16px' }}>
@@ -522,7 +693,7 @@ export function ContractPage() {
           )}
           {trader && c.status === 'PENDING_DEPOSIT' && (
             <button disabled={action.isPending} onClick={() => action.mutate('pay')}>
-              Nạp cọc mô phỏng 5% (môi trường thử)
+              Nạp cọc mô phỏng 5%
             </button>
           )}
           {trader && c.status === 'ACTIVE' && !c.disputeSummary && (
@@ -538,9 +709,7 @@ export function ContractPage() {
               </button>
             )}
         </div>
-        <p className="muted" style={{ marginTop: '10px' }}>
-          Máy chủ kiểm tra điều kiện rút và tranh chấp mô phỏng trước khi cập nhật trạng thái.
-        </p>
+
         {editing && (
           <div style={{ marginTop: '18px' }}>
             <ContractForm
@@ -554,72 +723,15 @@ export function ContractPage() {
           </div>
         )}
       </section>
-      {c.disputeSummary ? (
-        <section className="panel">
-          <h2>Hồ sơ tranh chấp đang liên kết</h2>
-          <p className="muted">
-            Trạng thái: {disputeStatusLabels[c.disputeSummary.status] ?? c.disputeSummary.status}
-          </p>
-          <div className="actions">
-            <Link to={'/payments/disputes/' + c.disputeSummary.disputeId}>
-              Mở hồ sơ tranh chấp →
-            </Link>
-          </div>
-        </section>
-      ) : (
-        ['ACTIVE', 'COMPLETED'].includes(c.status) &&
-        (farmer || trader) && (
-          <section className="panel">
-            <h2>Mở hồ sơ tranh chấp</h2>
-            <p className="muted">
-              Sau khi mở hồ sơ tranh chấp, bạn có thể tải ảnh bằng chứng và gửi phản hồi chi tiết.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const values = new FormData(e.currentTarget);
-                open.mutate({
-                  reason: String(values.get('reason')),
-                  description: String(values.get('description')),
-                });
-              }}
-            >
-              <label>
-                Lý do tranh chấp
-                <select name="reason" required defaultValue="DELIVERY_ISSUE">
-                  <option value="DELIVERY_ISSUE">Chậm lịch thu hoạch / giao nhận lúa</option>
-                  <option value="QUALITY_MISMATCH">
-                    Chất lượng / độ ẩm lúa không đúng thỏa thuận
-                  </option>
-                  <option value="QUANTITY_SHORTAGE">Sản lượng cân thực tế lệch thỏa thuận</option>
-                  <option value="PAYMENT_ISSUE">Vấn đề tiền cọc / thanh toán</option>
-                  <option value="OTHER">Lý do khác</option>
-                </select>
-              </label>
-              <label>
-                Mô tả vấn đề phát sinh
-                <textarea
-                  name="description"
-                  required
-                  rows={3}
-                  maxLength={5000}
-                  placeholder="Mô tả rõ thời gian, sự việc và yêu cầu xử lý…"
-                />
-              </label>
-              {open.error && (
-                <p className="error" role="alert">
-                  {open.error.message}
-                </p>
-              )}
-              <button disabled={open.isPending}>
-                {open.isPending ? 'Đang tạo hồ sơ…' : 'Tạo hồ sơ tranh chấp'}
-              </button>
-            </form>
-          </section>
-        )
-      )}
     </>
   );
+}
+
+export async function createContractFromOffer(input: Parameters<typeof paymentsApi.create>[0]) {
+  const offer = await tradingApi.getOfferDetail(input.offerId);
+  const listing = await tradingApi.getListingDetail(offer.listingId);
+  if (listing.status !== 'OPEN') throw new Error('Tạo hợp đồng không thành công');
+  return paymentsApi.create(input);
 }
 
 export function CreateContractPage() {
@@ -631,13 +743,6 @@ export function CreateContractPage() {
     <section className="panel">
       <h1>Soạn hợp đồng mùa vụ</h1>
       <p className="muted">Đọc và thống nhất điều khoản với nông dân trước khi gửi dự thảo.</p>
-      <div className="sim-notice" role="note">
-        <UiIcon name="info" size={18} />
-        <div>
-          <strong>Cọc mô phỏng (môi trường thử):</strong> Sau khi nông dân chấp nhận hợp đồng,
-          thương lái thực hiện bước nạp cọc mô phỏng 5% để kích hoạt hợp đồng thử nghiệm.
-        </div>
-      </div>
       <ContractForm
         onSave={async (values) => {
           const fields = {
@@ -648,7 +753,7 @@ export function CreateContractPage() {
           for (const value of Object.values(fields))
             if (!z.uuid().safeParse(value).success)
               throw Error('Hãy mở soạn hợp đồng từ một cuộc trò chuyện hợp lệ.');
-          const c = await paymentsApi.create({ ...fields, ...values });
+          const c = await createContractFromOffer({ ...fields, ...values });
           void nav('/payments/contracts/' + c.contractId);
         }}
       />
@@ -656,10 +761,12 @@ export function CreateContractPage() {
   );
 }
 
-function ContractForm({
+export function ContractForm({
+  submitLabel = 'Lưu hợp đồng',
   initial,
   onSave,
 }: {
+  submitLabel?: string;
   initial?: { totalAmount: string; deliveryDate: string; terms: string };
   onSave: (values: { totalAmount: string; deliveryDate: string; terms: string }) => Promise<void>;
 }) {
@@ -667,6 +774,7 @@ function ContractForm({
   const mutation = useMutation({ mutationFn: onSave });
   return (
     <form
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         setFormError('');
@@ -694,12 +802,12 @@ function ContractForm({
       }}
     >
       <label>
-        Tổng giá trị (VND, ví dụ 92000000.00)
+        Tổng giá trị (đồng)
         <input
           name="amount"
           required
           defaultValue={initial?.totalAmount}
-          placeholder="92000000.00"
+          placeholder="Ví dụ: 92000000"
         />
       </label>
       <label>
@@ -723,10 +831,6 @@ function ContractForm({
         Điều khoản giao nhận
         <textarea name="terms" required rows={4} defaultValue={initial?.terms} />
       </label>
-      <p className="muted">
-        Mức cọc mô phỏng mặc định 5% do máy chủ tính; chế tài xử lý cọc do máy chủ áp dụng theo
-        quyết định tranh chấp.
-      </p>
       {formError && (
         <p className="error" role="alert">
           {formError}
@@ -738,7 +842,7 @@ function ContractForm({
         </p>
       )}
       <button disabled={mutation.isPending}>
-        {mutation.isPending ? 'Đang lưu hợp đồng…' : 'Lưu hợp đồng'}
+        {mutation.isPending ? 'Đang lưu hợp đồng…' : submitLabel}
       </button>
     </form>
   );
@@ -872,9 +976,9 @@ export function DisputePage() {
         </div>
         <dl>
           <dt>Mã tranh chấp</dt>
-          <dd className="tabular-nums">{d.disputeId}</dd>
+          <dd className="tabular-nums">TC-{d.disputeId.slice(-6).toUpperCase()}</dd>
           <dt>Mã hợp đồng</dt>
-          <dd className="tabular-nums">{d.contractId}</dd>
+          <dd className="tabular-nums">HĐ-{d.contractId.slice(-6).toUpperCase()}</dd>
           <dt>Trạng thái</dt>
           <dd>{disputeStatusLabels[d.status] ?? d.status}</dd>
           <dt>Lý do</dt>
@@ -920,10 +1024,7 @@ export function DisputePage() {
         )}
         {evidenceItems.map((item) => (
           <article key={item.evidenceId} style={{ marginBottom: '16px' }}>
-            <p style={{ margin: '0 0 6px' }}>
-              {item.description || 'Tệp bằng chứng'} ·{' '}
-              <small className="muted">Người tải: {item.uploaderId.slice(0, 8)}</small>
-            </p>
+            <p style={{ margin: '0 0 6px' }}>{item.description || 'Tệp bằng chứng'}</p>
             <PrivateImage path={item.downloadUrl} />
           </article>
         ))}
@@ -1037,7 +1138,7 @@ export function DisputePage() {
                 return;
               }
               if (isViolation && !z.uuid().safeParse(resolvedLiableId).success) {
-                setDecisionFormError('Cần nhập hoặc chọn đúng UUID tài khoản bên vi phạm.');
+                setDecisionFormError('Cần nhập hoặc chọn đúng mã tài khoản bên vi phạm.');
                 return;
               }
               const selectedRule = activeViolations.find((v) => v.code === violationCode);
@@ -1106,7 +1207,7 @@ export function DisputePage() {
                     value={resolvedLiableId}
                     onChange={(e) => setLiableAccountId(e.target.value)}
                     required
-                    placeholder="UUID tài khoản vi phạm"
+                    placeholder="Mã tài khoản vi phạm"
                   />
                 </label>
               </>
@@ -1154,9 +1255,7 @@ export function DisputePage() {
                         checked={selectedEvidenceIds.includes(item.evidenceId)}
                         onChange={() => toggleEvidenceRef(item.evidenceId)}
                       />
-                      <span>
-                        {item.evidenceId.slice(0, 8)} · {item.description || 'Ảnh bằng chứng'}
-                      </span>
+                      <span>{item.description || 'Ảnh bằng chứng'}</span>
                     </label>
                   ))}
                 </div>

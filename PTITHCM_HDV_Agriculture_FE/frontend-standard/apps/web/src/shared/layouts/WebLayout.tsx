@@ -1,3 +1,4 @@
+import { useConversations } from '../../features/chat/hooks/useConversations';
 import { UiIcon } from '../ui/UiIcon';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -16,7 +17,6 @@ const modulePathMap: Record<string, string> = {
   costs: '/chi-phi',
   chat: '/chat',
   contracts: '/payments',
-  deposits: '/payments?view=deposits',
   disputes: '/payments?view=disputes',
   notifications: '/thong-bao',
   profile: '/tai-khoan',
@@ -44,14 +44,13 @@ function isModuleActive(id: string, role: string, pathname: string, search: stri
   if (id === 'profile')
     return pathname.startsWith('/tai-khoan') || pathname.startsWith('/nguoi-dung');
   if (id === 'accounts') return pathname.startsWith('/quan-ly-tai-khoan');
-  if (id === 'contracts' || id === 'deposits' || id === 'disputes') {
+  if (id === 'contracts' || id === 'disputes') {
     if (!pathname.startsWith('/payments')) return false;
     if (pathname.startsWith('/payments/disputes/')) return id === 'disputes';
     if (pathname.startsWith('/payments/contracts/') || pathname === '/payments/new') {
       return id === 'contracts';
     }
     const view = new URLSearchParams(search).get('view');
-    if (view === 'deposits') return id === 'deposits';
     if (view === 'disputes') return id === 'disputes';
     return role === 'ADMIN' ? id === 'disputes' : id === 'contracts';
   }
@@ -86,18 +85,23 @@ const sidebarGroups = [
   {
     key: 'trade',
     label: 'Mua bán & Hợp đồng',
-    ids: ['marketplace', 'listings', 'offers', 'chat', 'contracts', 'deposits', 'disputes'],
+    ids: ['marketplace', 'listings', 'offers', 'chat', 'contracts', 'disputes'],
   },
   {
     key: 'account',
-    label: 'Tài khoản & Hệ thống',
-    ids: ['accounts', 'notifications', 'profile'],
+    label: 'Hệ thống',
+    ids: ['accounts', 'notifications'],
   },
 ] as const;
 
 export function WebLayout() {
   const session = useSession();
   const logout = useLogout();
+  const [signingOut, setSigningOut] = useState(false);
+  const rooms = useConversations();
+  const hasUnreadChat = rooms.data?.pages.some((page) =>
+    page.data.some((room) => (room.unreadCount ?? 0) > 0),
+  );
   const unread = useUnreadCount();
   const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -155,6 +159,9 @@ export function WebLayout() {
       >
         <UiIcon name={id} />
         <span>{primaryLabels[id]}</span>
+        {id === 'chat' && hasUnreadChat && (
+          <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+        )}
         {id === 'notifications' && unreadCount > 0 && (
           <span className="nav-unread-pill" aria-label={`${unreadCount} thông báo chưa đọc`}>
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -197,10 +204,49 @@ export function WebLayout() {
                 )}
               </Link>
             )}
-            <span className={session.isDemo ? 'workspace-role-pill demo' : 'workspace-role-pill'}>
-              {roleLabels[role]}
-              {session.isDemo && ' · Demo trình duyệt'}
-            </span>
+            <details
+              className="workspace-account"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget))
+                  event.currentTarget.open = false;
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || !event.currentTarget.open) return;
+                event.stopPropagation();
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector('summary')?.focus();
+              }}
+            >
+              <summary aria-label="Tài khoản">
+                <UiIcon name="profile" />
+                <span>Tài khoản</span>
+              </summary>
+              <div className="workspace-account-panel">
+                <span>
+                  {roleLabels[role]}
+                  {session.isDemo && ' · Bản dùng thử'}
+                </span>
+                <Link
+                  to="/tai-khoan"
+                  onClick={(event) => {
+                    const menu = event.currentTarget.closest('details');
+                    if (menu) menu.open = false;
+                  }}
+                >
+                  Hồ sơ cá nhân
+                </Link>
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={() => {
+                    setSigningOut(true);
+                    void logout();
+                  }}
+                >
+                  {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+                </button>
+              </div>
+            </details>
             <button
               type="button"
               className="workspace-menu-button"
@@ -246,6 +292,9 @@ export function WebLayout() {
                       >
                         <UiIcon name={id} />
                         <span>{label}</span>
+                        {id === 'chat' && hasUnreadChat && (
+                          <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+                        )}
                         {id === 'notifications' && unreadCount > 0 && (
                           <span className="nav-unread-pill">
                             {unreadCount > 99 ? '99+' : unreadCount}
@@ -258,9 +307,6 @@ export function WebLayout() {
               );
             })}
           </nav>
-          <button type="button" onClick={() => void logout()}>
-            Đăng xuất
-          </button>
         </aside>
         <main id="main-content" className="workspace-content" tabIndex={-1}>
           <Outlet />

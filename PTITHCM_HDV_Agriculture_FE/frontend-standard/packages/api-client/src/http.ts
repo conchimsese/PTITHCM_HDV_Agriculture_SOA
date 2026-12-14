@@ -12,6 +12,43 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+const localizedErrors: Record<string, string> = {
+  INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  ACCOUNT_ALREADY_EXISTS: 'Số điện thoại, email hoặc tên đăng nhập này đã được sử dụng.',
+  ACCOUNT_NOT_ACTIVE: 'Tài khoản chưa hoạt động hoặc đang bị khóa.',
+  ACCOUNT_NOT_FOUND: 'Không tìm thấy tài khoản.',
+  EMAIL_NOT_VERIFIED: 'Bạn cần xác minh địa chỉ email trước khi đăng nhập.',
+  INVALID_OTP: 'Mã xác minh không đúng hoặc đã hết hạn.',
+  OTP_INVALID_OR_EXPIRED: 'Mã xác minh không đúng hoặc đã hết hạn.',
+  SMS_DELIVERY_UNAVAILABLE: 'Không gửi được tin nhắn SMS xác minh. Vui lòng thử lại sau.',
+  EMAIL_DELIVERY_UNAVAILABLE: 'Không gửi được email xác minh. Vui lòng thử lại sau.',
+  SNAPSHOT_INCOMPLETE:
+    'Mùa vụ chưa có đủ dữ liệu để đăng bán. Hãy kiểm tra giống lúa, sản lượng và vị trí ruộng.',
+  DEPENDENCY_UNAVAILABLE: 'Một dịch vụ đang tạm gián đoạn. Vui lòng thử lại sau.',
+};
+
+const localizedStatuses: Record<number, string> = {
+  400: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+  401: 'Bạn cần đăng nhập lại để tiếp tục.',
+  403: 'Tài khoản của bạn không có quyền thực hiện thao tác này.',
+  404: 'Không tìm thấy dữ liệu yêu cầu.',
+  409: 'Dữ liệu đã thay đổi hoặc thao tác đã được thực hiện. Hãy tải lại và kiểm tra trạng thái.',
+  413: 'Tệp tải lên vượt quá dung lượng cho phép.',
+  415: 'Định dạng tệp không được hỗ trợ.',
+  422: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+  429: 'Bạn thao tác quá nhanh. Vui lòng đợi rồi thử lại.',
+};
+
+function localizedResponseError(status: number, code: string): string {
+  return (
+    localizedErrors[code] ??
+    localizedStatuses[status] ??
+    (status >= 500
+      ? 'Máy chủ đang gặp lỗi. Vui lòng thử lại sau.'
+      : 'Không thực hiện được yêu cầu. Vui lòng thử lại.')
+  );
+}
+
 export type ApiClient = ReturnType<typeof createApiClient>;
 type Options<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -26,6 +63,7 @@ type Options<T> = {
 export function createApiClient(config: {
   baseUrl: string;
   getAccessToken: () => string | undefined;
+  refreshAccessToken?: (sentToken: string | undefined) => Promise<string | null>;
   onUnauthorized?: (sentToken: string | undefined) => void;
   fetchImpl?: typeof fetch;
 }) {
@@ -38,32 +76,51 @@ export function createApiClient(config: {
       if (!/^\/api\/v1\//.test(path) || path.includes('..') || path.includes('\\')) {
         throw new Error('Chỉ gọi API public /api/v1/ qua Gateway.');
       }
-      const token = config.getAccessToken();
-      const headers: Record<string, string> = { Accept: 'application/json' };
-      if (options.auth !== false && token) headers.Authorization = `Bearer ${token}`;
-      if (options.body !== undefined && !options.formData)
-        headers['Content-Type'] = 'application/json';
-      if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
-      let response: Response;
-      try {
-        response = await (config.fetchImpl ?? fetch)(`${baseUrl}${path}`, {
-          method: options.method ?? 'GET',
-          headers,
-          body:
-            options.formData ??
-            (options.body === undefined ? undefined : JSON.stringify(options.body)),
-          signal: options.signal,
-          credentials: 'omit',
-        });
-      } catch (error) {
-        if (options.signal?.aborted) throw error;
-        throw new ApiError(
-          0,
-          'NETWORK_ERROR',
-          'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.',
-        );
+      const executeFetch = async (bearerToken: string | undefined): Promise<Response> => {
+        const headers: Record<string, string> = { Accept: 'application/json' };
+        if (options.auth !== false && bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+        if (options.body !== undefined && !options.formData)
+          headers['Content-Type'] = 'application/json';
+        if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
+        try {
+          return await (config.fetchImpl ?? fetch)(`${baseUrl}${path}`, {
+            method: options.method ?? 'GET',
+            headers,
+            body:
+              options.formData ??
+              (options.body === undefined ? undefined : JSON.stringify(options.body)),
+            signal: options.signal,
+            credentials: 'omit',
+          });
+        } catch (error) {
+          if (options.signal?.aborted) throw error;
+          throw new ApiError(
+            0,
+            'NETWORK_ERROR',
+            'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.',
+          );
+        }
+      };
+
+      let activeToken = config.getAccessToken();
+      let response = await executeFetch(activeToken);
+      if (response.status === 401 && options.auth !== false) {
+        if (activeToken && path !== '/api/v1/auth/logout' && config.refreshAccessToken) {
+          const refreshedToken = await config.refreshAccessToken(activeToken);
+          if (options.signal?.aborted) {
+            throw options.signal.reason ?? new DOMException('Aborted', 'AbortError');
+          }
+          if (refreshedToken) {
+            activeToken = refreshedToken;
+            response = await executeFetch(activeToken);
+            if (response.status === 401) config.onUnauthorized?.(activeToken);
+          } else {
+            config.onUnauthorized?.(activeToken);
+          }
+        } else {
+          config.onUnauthorized?.(activeToken);
+        }
       }
-      if (response.status === 401 && options.auth !== false) config.onUnauthorized?.(token);
       if (response.status === 204 && response.ok) return undefined as T;
       if (response.ok && options.responseType === 'blob') return (await response.blob()) as T;
       const raw = await response.text();
@@ -74,7 +131,7 @@ export function createApiClient(config: {
         throw new ApiError(
           response.status,
           'INVALID_RESPONSE',
-          'Máy chủ trả dữ liệu không đúng JSON.',
+          'Máy chủ phản hồi không đúng định dạng. Vui lòng thử lại.',
         );
       }
       if (!response.ok) {
@@ -82,14 +139,18 @@ export function createApiClient(config: {
         throw new ApiError(
           response.status,
           parsed.success ? parsed.data.code : 'HTTP_ERROR',
-          parsed.success ? parsed.data.message : `Yêu cầu thất bại (${response.status}).`,
+          localizedResponseError(response.status, parsed.success ? parsed.data.code : 'HTTP_ERROR'),
           parsed.success ? parsed.data.traceId : undefined,
         );
       }
       if (!options.schema) return data as T;
       const parsed = options.schema.safeParse(data);
       if (!parsed.success)
-        throw new ApiError(response.status, 'INVALID_RESPONSE', 'Dữ liệu API chưa khớp Contract.');
+        throw new ApiError(
+          response.status,
+          'INVALID_RESPONSE',
+          'Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại.',
+        );
       return parsed.data;
     },
   };
