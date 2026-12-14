@@ -24,6 +24,11 @@ const localizedErrors: Record<string, string> = {
   EMAIL_DELIVERY_UNAVAILABLE: 'Không gửi được email xác minh. Vui lòng thử lại sau.',
   SNAPSHOT_INCOMPLETE:
     'Mùa vụ chưa có đủ dữ liệu để đăng bán. Hãy kiểm tra giống lúa, sản lượng và vị trí ruộng.',
+  LISTING_ALREADY_EXISTS:
+    'Lô đất và mùa vụ này đã có bài đăng đang hoạt động. Vui lòng hủy bài đăng cũ nếu muốn đăng lại.',
+  LISTING_NOT_EDITABLE: 'Chỉ có thể chỉnh sửa hoặc hủy bài đăng khi đang ở trạng thái mở (OPEN).',
+  LISTING_HAS_ACCEPTED_OFFER:
+    'Không thể chỉnh sửa hoặc hủy bài đăng vì đã có báo giá được chấp nhận.',
   DEPENDENCY_UNAVAILABLE: 'Một dịch vụ đang tạm gián đoạn. Vui lòng thử lại sau.',
 };
 
