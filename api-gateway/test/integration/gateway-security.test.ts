@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app.js';
+import { loadEnv } from '../../src/config/env.js';
 import { PublicKeyStore } from '../../src/config/public-keys.js';
 import { ERROR_CODES } from '../../src/constants/error-codes.js';
 import { DummyAccessStateClient } from '../helpers/mock-user-service.js';
@@ -121,5 +122,42 @@ describe('Gateway Edge Security Tests (BA - SOA.md §2, §4, §15, §17)', () =>
     });
 
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('TC-CORS-03: Supports comma-separated PUBLIC_APP_ORIGIN entries for multi-port local dev', async () => {
+    const multiEnv = loadEnv({
+      PUBLIC_APP_ORIGIN: 'http://localhost:5173,http://localhost:5178',
+    });
+    const multiApp = buildApp(
+      {
+        logger: false,
+        publicKeyStore,
+        accessStateClient: new DummyAccessStateClient(),
+      },
+      multiEnv
+    );
+
+    const res5173 = await multiApp.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/auth/login',
+      headers: {
+        origin: 'http://localhost:5173',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type',
+      },
+    });
+    expect(res5173.statusCode).toBe(204);
+    expect(res5173.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+
+    const res5178 = await multiApp.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/auth/login',
+      headers: {
+        origin: 'http://localhost:5178',
+        'access-control-request-method': 'POST',
+      },
+    });
+    expect(res5178.statusCode).toBe(204);
+    expect(res5178.headers['access-control-allow-origin']).toBe('http://localhost:5178');
   });
 });

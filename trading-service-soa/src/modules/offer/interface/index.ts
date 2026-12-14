@@ -3,6 +3,7 @@ import { DepositCommitResult } from "@modules/listing/model";
 import {
   CreateOfferDTO,
   DepositCommitDTO,
+  InternalOfferStateDTO,
   Offer,
   OfferCondDTO,
   OfferResponseDTO,
@@ -70,6 +71,10 @@ export interface GetDepositCommitQuery {
   paymentTrackingId: string;
 }
 
+export interface GetInternalOfferQuery {
+  offerId: string;
+}
+
 // ─── Use-Case Port ──────────────────────────────────────
 
 export interface IOfferUseCase {
@@ -117,5 +122,7 @@ export interface IOfferUseCase {
     contractId: string,
     paymentTrackingId: string,
   ): Promise<DepositCommitResult>;
+
+  getInternalOffer?(offerId: string): Promise<InternalOfferStateDTO>;
 }
 

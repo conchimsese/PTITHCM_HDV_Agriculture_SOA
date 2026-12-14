@@ -72,11 +72,16 @@ export class AcceptOfferCmdHandler
       );
     }
 
-    // 5. Verify associated listing is not SOLD
+    // 5. Verify associated listing is still OPEN (not LOCKED or SOLD)
     const listing = await this.listingRepository.getById(offer.listingId);
     if (listing && listing.status === ListingStatus.SOLD) {
       throw AppError.from(ErrListingNotOpen, 409).withCode(
         "LISTING_ALREADY_SOLD",
+      );
+    }
+    if (listing && listing.status !== ListingStatus.OPEN) {
+      throw AppError.from(ErrListingNotOpen, 409).withCode(
+        "LISTING_NOT_OPEN",
       );
     }
 

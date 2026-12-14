@@ -7,7 +7,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("learning & database-learning")
+@Profile("database-learning")
 public class DueDepositJob {
     private final PaymentTrackingRepository tracking;
     private final DepositLifecycleService lifecycle;

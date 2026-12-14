@@ -19,11 +19,13 @@ import {
   CreateOfferCommand,
   DepositCommitCommand,
   GetDepositCommitQuery,
+  GetInternalOfferQuery,
   GetOfferDetailQuery,
   ListOfferQuery,
   RejectOfferCommand,
 } from "@modules/offer/interface";
 import {
+  InternalOfferStateDTO,
   OfferCondDTOSchema,
   OfferResponseDTO,
 } from "@modules/offer/model";
@@ -67,6 +69,10 @@ export class OfferHTTPService {
     private readonly cancelCmdHandler?: ICommandHandler<
       CancelOfferCommand,
       OfferResponseDTO
+    >,
+    private readonly getInternalOfferQueryHandler?: IQueryHandler<
+      GetInternalOfferQuery,
+      InternalOfferStateDTO
     >,
   ) {}
 
@@ -302,6 +308,31 @@ export class OfferHTTPService {
       next(error);
     }
   }
+
+  /**
+   * GET /internal/v1/offers/:offerId
+   * Auth: X-Service-Key (Payment service)
+   */
+  async getInternalOfferAPI(req: Request, res: Response, next: NextFunction) {
+    try {
+      const offerId = Array.isArray(req.params.offerId)
+        ? req.params.offerId[0]
+        : req.params.offerId;
+      if (!offerId) {
+        throw AppError.from(ErrInvalidRequest, 400)
+          .withCode("VALIDATION_ERROR")
+          .withLog("offerId is required");
+      }
+      if (!this.getInternalOfferQueryHandler) {
+        throw new Error("getInternalOfferQueryHandler not injected");
+      }
+
+      const result = await this.getInternalOfferQueryHandler.query({ offerId });
+      sendOk(res, result);
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 /**
@@ -325,6 +356,13 @@ export function setupInternalOfferRoutes(
     "/offers/:offerId/deposit-commit",
     serviceKeyMiddleware,
     httpService.getDepositCommitAPI.bind(httpService),
+  );
+
+  // GET /offers/:offerId
+  router.get(
+    "/offers/:offerId",
+    serviceKeyMiddleware,
+    httpService.getInternalOfferAPI.bind(httpService),
   );
 
   return router;

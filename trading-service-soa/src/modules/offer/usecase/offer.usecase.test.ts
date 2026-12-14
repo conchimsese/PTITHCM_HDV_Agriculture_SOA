@@ -442,5 +442,29 @@ describe("Offer Module - CQRS Handlers and Use Case", () => {
     const canceled = await useCase.cancelOffer(traderId, second.offerId);
     assert.strictEqual(canceled.status, OfferStatus.CANCELLED);
   });
+
+  it("AcceptOfferCmdHandler blocks accepting a PENDING offer when listing is LOCKED", async () => {
+    const offerRepo = new MockOfferRepository();
+    const listingRepo = new MockListingRepository();
+    listingRepo.listings.push({ ...sampleListing });
+
+    const createCmdHandler = new CreateOfferCmdHandler(offerRepo, listingRepo);
+    const acceptCmdHandler = new AcceptOfferCmdHandler(offerRepo, listingRepo);
+
+    const created = await createCmdHandler.execute({
+      traderId,
+      dto: { listingId },
+    });
+
+    listingRepo.listings[0].status = ListingStatus.LOCKED;
+
+    await assert.rejects(
+      () => acceptCmdHandler.execute({ farmerId, offerId: created.offerId }),
+      (err: any) =>
+        err instanceof AppError &&
+        err.getStatusCode() === 409 &&
+        err.getCode() === "LISTING_NOT_OPEN",
+    );
+  });
 });
 

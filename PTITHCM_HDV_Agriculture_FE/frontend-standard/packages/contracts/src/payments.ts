@@ -24,8 +24,11 @@ export const contractSchema = z.object({
 export const depositSchema = z.object({
   paymentTrackingId: z.uuid(),
   contractId: z.uuid(),
+  depositRate: z.union([z.number(), z.string()]).optional(),
   depositAmount: decimalMoneySchema,
   status: z.enum(['PENDING', 'LOCKED', 'RELEASABLE', 'RELEASED', 'FORFEITED', 'REFUNDED']),
+  paidAt: z.string().nullable().optional(),
+  deliveryDate: z.string().nullable().optional(),
   releaseAt: z.string().nullable(),
   releasedAt: z.string().nullable(),
 });
@@ -88,6 +91,7 @@ export const evidenceUploadSchema = z.object({
   sizeBytes: z.number(),
 });
 export type ContractStatus = z.infer<typeof contractSchema>['status'];
+export type DepositItem = z.infer<typeof depositSchema>;
 export type DepositStatus = z.infer<typeof depositSchema>['status'];
 export type DisputeItem = z.infer<typeof disputeSchema>;
 export type DisputeEvidenceItem = z.infer<typeof evidenceItemSchema>;

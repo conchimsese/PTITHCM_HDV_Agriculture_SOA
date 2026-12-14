@@ -4,6 +4,15 @@ import { z } from 'zod';
 // Load .env file into process.env
 dotenv.config();
 
+const originUrlSchema = z.string().url();
+
+export function parseAllowedOrigins(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 export const EnvSchema = z.object({
   // Server Configuration
   SERVER_PORT: z.coerce.number().default(8080),
@@ -12,7 +21,16 @@ export const EnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
   // CORS Configuration (BA - SOA.md §17)
-  PUBLIC_APP_ORIGIN: z.string().url().default('http://localhost:5173'),
+  PUBLIC_APP_ORIGIN: z
+    .string()
+    .refine((val) => {
+      const parts = val.split(',').map((item) => item.trim());
+      return (
+        parts.length > 0 &&
+        parts.every((item) => item.length > 0 && !item.includes('*') && originUrlSchema.safeParse(item).success)
+      );
+    }, 'PUBLIC_APP_ORIGIN must be one or more valid comma-separated non-wildcard URLs')
+    .default('http://localhost:5173'),
 
   // JWT Configuration (BA - SOA.md §4, §19)
   JWT_ISSUER: z.string().default('urn:soa:user-service'),

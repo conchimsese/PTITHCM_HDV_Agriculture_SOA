@@ -98,4 +98,28 @@ describe('Chat and Payment integration boundary', () => {
       Authorization: 'Bearer access',
     });
   });
+  it('fetches per-contract deposit view including rate and paidAt timestamp', async () => {
+    const { payments, fetchImpl } = setup(
+      Response.json({
+        paymentTrackingId: uuid,
+        contractId: uuid,
+        depositRate: 5,
+        depositAmount: '4600000.00',
+        status: 'LOCKED',
+        paidAt: '2026-12-14T10:00:00Z',
+        deliveryDate: '2026-12-20T00:00:00Z',
+        releaseAt: null,
+        releasedAt: null,
+      }),
+    );
+    await expect(payments.deposit(uuid)).resolves.toMatchObject({
+      paymentTrackingId: uuid,
+      depositAmount: '4600000.00',
+      status: 'LOCKED',
+      paidAt: '2026-12-14T10:00:00Z',
+    });
+    expect(String(fetchImpl.mock.calls[0][0])).toBe(
+      `https://gateway.test/api/v1/payments/deposits/${uuid}`,
+    );
+  });
 });

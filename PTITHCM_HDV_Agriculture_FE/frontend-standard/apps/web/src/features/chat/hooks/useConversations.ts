@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { getSession } from '@agri/api-client';
 import { chatApi } from '../../../shared/api/modules';
 import { useAccount } from '../../../shared/hooks/useAccount';
 import { env } from '../../../shared/config/env';
@@ -13,12 +14,17 @@ export function useConversations() {
     getNextPageParam: (p) => p.nextCursor ?? undefined,
     enabled: !!session?.tokens && session.role !== 'ADMIN',
     refetchInterval: 15000,
+    refetchOnWindowFocus: true,
   });
 }
 export function useChatRoom(id: string | undefined) {
   const session = useAccount();
   const cache = useQueryClient();
   const [connection, setConnection] = useState('Đang kết nối…');
+  const policyRetriesRef = useRef({ roomId: id, count: 0 });
+  if (policyRetriesRef.current.roomId !== id) {
+    policyRetriesRef.current = { roomId: id, count: 0 };
+  }
   const history = useInfiniteQuery({
     queryKey: ['chat', session?.accountId, id, 'history'],
     initialPageParam: undefined as string | undefined,
@@ -34,6 +40,7 @@ export function useChatRoom(id: string | undefined) {
   useEffect(() => {
     const token = session?.tokens?.accessToken;
     if (!id || !token) return;
+    setConnection('Đang kết nối…');
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let socket: WebSocket | undefined;
@@ -55,8 +62,11 @@ export function useChatRoom(id: string | undefined) {
           socket?.send(JSON.stringify({ type: 'joinConversation', conversationId: id }));
         if (event.type === 'joinedConversation') {
           attempt = 0;
+          policyRetriesRef.current = { roomId: id, count: 0 };
           setConnection('Đã kết nối');
           void cache.invalidateQueries({ queryKey: ['chat', session?.accountId, id] });
+          void cache.invalidateQueries({ queryKey: ['chat', session?.accountId, 'rooms'] });
+          void cache.invalidateQueries({ queryKey: ['payments', session?.accountId] });
         }
         if (event.type === 'contractUpdated') {
           const key = String(event.contractId),
@@ -64,6 +74,10 @@ export function useChatRoom(id: string | undefined) {
           if (!Number.isSafeInteger(version) || version <= (versions.get(key) ?? 0)) return;
           versions.set(key, version);
           void cache.invalidateQueries({ queryKey: ['payments', session?.accountId] });
+          void cache.invalidateQueries({ queryKey: ['notifications', session?.accountId] });
+          void cache.invalidateQueries({ queryKey: ['listings'] });
+          void cache.invalidateQueries({ queryKey: ['listing'] });
+          void cache.invalidateQueries({ queryKey: ['offers'] });
         }
         if (
           ['messageSent', 'messageRead', 'unreadCountChanged', 'contractUpdated'].includes(
@@ -76,9 +90,25 @@ export function useChatRoom(id: string | undefined) {
       socket.onclose = (e) => {
         if (stopped) return;
         if (e.code === 1008) {
+          policyRetriesRef.current.count += 1;
+          if (policyRetriesRef.current.count > 2) {
+            setConnection('Phiên hết hạn hoặc tài khoản không có quyền truy cập phòng này.');
+            return;
+          }
+          setConnection('Đang làm mới kết nối…');
           void refreshAccessToken(token).then((nextToken) => {
-            if (!nextToken && !stopped) {
-              setConnection('Phiên hết hạn hoặc tài khoản không có quyền. Vui lòng đăng nhập lại.');
+            if (stopped) return;
+            const latestToken = getSession()?.tokens?.accessToken;
+            if (!nextToken) {
+              if (!latestToken || latestToken === token) {
+                setConnection(
+                  'Phiên hết hạn hoặc tài khoản không có quyền. Vui lòng đăng nhập lại.',
+                );
+              }
+              return;
+            }
+            if (nextToken === token) {
+              timer = setTimeout(connect, Math.min(30000, 1000 * 2 ** attempt++));
             }
           });
           return;

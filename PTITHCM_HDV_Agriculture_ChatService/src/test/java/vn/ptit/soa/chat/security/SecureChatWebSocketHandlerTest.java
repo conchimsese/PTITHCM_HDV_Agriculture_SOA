@@ -182,6 +182,42 @@ class SecureChatWebSocketHandlerTest {
         verify(messages, never()).sendText(ROOM, FARMER, "blocked");
     }
 
+    @Test
+    void adminConnectRejectedAndContractUpdatedBroadcastsToJoinedRoom() throws Exception {
+        String adminId = "00000000-0000-0000-0000-000000000001";
+        Jwt admin = Jwt.withTokenValue("admin-token").header("alg", "RS256")
+                .claim("sub", adminId).claim("role", "ADMIN")
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(900)).build();
+        when(decoder.decode("admin-token")).thenReturn(admin);
+        doThrow(new UserAccessStateClient.AccountForbiddenException()).when(access)
+                .requireActiveParticipant(admin);
+        WebSocketSession adminSession = session("admin");
+        handler.afterConnectionEstablished(adminSession);
+        frame(adminSession, "{\"type\":\"CONNECT\",\"authorization\":\"Bearer admin-token\"}");
+        verify(adminSession).close(CloseStatus.POLICY_VIOLATION);
+
+        Jwt farmer = jwt(FARMER, Instant.now().plusSeconds(900));
+        when(decoder.decode("farmer-token-2")).thenReturn(farmer);
+        when(reads.detail(ROOM, FARMER)).thenReturn(new ConversationReadService.ConversationDetail(
+                ROOM, List.of(FARMER, TRADER), null, null, "ACTIVE"));
+        WebSocketSession farmerSession = session("farmer-2");
+        handler.afterConnectionEstablished(farmerSession);
+        frame(farmerSession, "{\"type\":\"CONNECT\",\"authorization\":\"Bearer farmer-token-2\"}");
+        frame(farmerSession, "{\"type\":\"joinConversation\",\"conversationId\":\"" + ROOM + "\"}");
+        frame(farmerSession, "{\"type\":\"sendMessage\",\"conversationId\":\"" + ROOM
+                + "\",\"messageType\":\"SYSTEM\",\"content\":\"forged\"}");
+        verify(messages, never()).sendText(any(), any(), any());
+
+        Instant updatedAt = Instant.parse("2026-10-27T00:00:00Z");
+        handler.contractUpdated(new ChatRealtimeEvents.ContractUpdated(
+                ROOM, "202fe3fd-626a-41c8-80fd-70af82c1f257", "ACTIVE", updatedAt, 3L));
+        ArgumentCaptor<WebSocketMessage<?>> sent = ArgumentCaptor.forClass(WebSocketMessage.class);
+        verify(farmerSession, org.mockito.Mockito.atLeastOnce()).sendMessage(sent.capture());
+        List<String> payloads = sent.getAllValues().stream().map(value -> ((TextMessage) value).getPayload()).toList();
+        assertTrue(payloads.stream().anyMatch(p -> p.contains("\"type\":\"error\"")));
+        assertTrue(payloads.stream().anyMatch(p -> p.contains("\"type\":\"contractUpdated\"") && p.contains("\"ACTIVE\"")));
+    }
+
     private void frame(WebSocketSession session, String payload) throws Exception {
         handler.handleMessage(session, new TextMessage(payload));
     }

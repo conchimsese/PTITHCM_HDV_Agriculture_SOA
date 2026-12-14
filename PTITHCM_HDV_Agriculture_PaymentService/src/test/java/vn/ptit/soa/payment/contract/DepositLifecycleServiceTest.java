@@ -115,6 +115,21 @@ class DepositLifecycleServiceTest {
         verify(contracts, never()).markCompleted(eq(CONTRACT_ID), anyLong(), any());
     }
 
+    @Test
+    void idempotentCompletePreservesTimestampAndDoesNotDuplicateOutbox() {
+        Instant completedAt = NOW.minusSeconds(1800);
+        when(contracts.findByIdForUpdate(CONTRACT_ID)).thenReturn(Optional.of(contract("COMPLETED", completedAt)));
+        when(tracking.findByContractIdForUpdate(CONTRACT_ID))
+                .thenReturn(Optional.of(deposit("RELEASABLE", NOW.plusSeconds(86400), false, completedAt)));
+
+        DepositLifecycleService.CompleteResult result = service.complete(CONTRACT_ID, TRADER);
+        assertEquals("COMPLETED", result.status());
+        assertEquals(completedAt, result.completedConfirmedAt());
+        verify(contracts, never()).markCompleted(eq(CONTRACT_ID), anyLong(), any());
+        verify(contractOutbox, never()).statusChanged(any(), any(), any(), any());
+        verify(depositOutbox, never()).statusChanged(any(), any(), any(), any(), any());
+    }
+
     private Contract contract(String status, Instant completedAt) {
         return new Contract(CONTRACT_ID, "202fe3fd-626a-41c8-80fd-70af82c1f256",
                 "f72a08bd-33d7-4221-9e55-55d5d7f2e2f0", FARMER, TRADER,
