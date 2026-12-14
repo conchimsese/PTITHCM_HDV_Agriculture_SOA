@@ -10,6 +10,7 @@ import {
   pagedListingSchema,
   pagedOfferSchema,
   singleResponseSchema,
+  updateListingRequestSchema,
   uploadImagesResponseSchema,
   type CreateListingRequest,
   type CreateOfferRequest,
@@ -20,6 +21,7 @@ import {
   type OfferDTO,
   type OfferFilterQuery,
   type Page,
+  type UpdateListingRequest,
   type UploadImagesResponse,
 } from '@agri/contracts';
 import type { ApiClient } from './http';
@@ -34,6 +36,12 @@ export interface TradingApi {
   ): Promise<ListingDTO>;
   getListings(params?: ListingFilterQuery, signal?: AbortSignal): Promise<Page<ListingDTO>>;
   getListingDetail(listingId: string, signal?: AbortSignal): Promise<ListingDTO>;
+  updateListing(
+    listingId: string,
+    payload: UpdateListingRequest,
+    signal?: AbortSignal,
+  ): Promise<ListingDTO>;
+  deleteListing(listingId: string, signal?: AbortSignal): Promise<void>;
 
   // ── Offers ──
   createOffer(
@@ -101,6 +109,26 @@ export const createTradingApi = (http: ApiClient): TradingApi => ({
       schema: singleResponseSchema(listingDtoSchema),
     });
     return res.data;
+  },
+
+  async updateListing(listingId, payload, signal) {
+    if (!listingId) throw new Error('listingId là bắt buộc');
+    const valid = updateListingRequestSchema.parse(payload);
+    const res = await http.request(`/api/v1/listings/${encodeURIComponent(listingId)}`, {
+      method: 'PATCH',
+      body: valid,
+      signal,
+      schema: singleResponseSchema(listingDtoSchema),
+    });
+    return res.data;
+  },
+
+  async deleteListing(listingId, signal) {
+    if (!listingId) throw new Error('listingId là bắt buộc');
+    await http.request(`/api/v1/listings/${encodeURIComponent(listingId)}`, {
+      method: 'DELETE',
+      signal,
+    });
   },
 
   async createOffer(payload, idempotencyKey, signal) {

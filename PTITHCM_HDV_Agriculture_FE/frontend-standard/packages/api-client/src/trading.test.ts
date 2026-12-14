@@ -118,6 +118,28 @@ describe('Trading Service Contracts & API Adapters (contract.md v1.0.0)', () => 
 
       expect(fetchImpl).not.toHaveBeenCalled();
     });
+
+    it('updates an OPEN listing and soft-deletes (cancels) a listing', async () => {
+      const created = await mockTradingApi.createListing({
+        plotId: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        cropSeasonId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        expectedPrice: '4500000.00',
+        description: '  Lúa ST25 sạch  ',
+        images: ['https://images.unsplash.com/photo-1586201375761-83865001e31c'],
+      });
+      expect(created.description).toBe('Lúa ST25 sạch');
+
+      const updated = await mockTradingApi.updateListing(created.listingId, {
+        expectedPrice: '4900000.00',
+        description: 'Mô tả cập nhật',
+      });
+      expect(updated.expectedPrice).toBe('4900000.00');
+      expect(updated.description).toBe('Mô tả cập nhật');
+
+      await expect(mockTradingApi.deleteListing(created.listingId)).resolves.toBeUndefined();
+      const afterDelete = await mockTradingApi.getListingDetail(created.listingId);
+      expect(afterDelete.status).toBe('CANCELLED');
+    });
   });
 
   describe('Offer Endpoints (POST /api/v1/offers, POST /api/v1/offers/:id/accept, GET /api/v1/offers)', () => {

@@ -6,8 +6,10 @@ import { FarmingRpcClient } from "./infras/rpc/farming.rpc";
 import { ListingHTTPService, setupListingRoutes } from "./infras/transport";
 import {
   CreateNewListingCmdHandler,
+  DeleteListingCmdHandler,
   GetListingDetailQueryHandler,
   ListListingQueryHandler,
+  UpdateListingCmdHandler,
 } from "./usecase";
 
 /**
@@ -32,6 +34,8 @@ export const setupListingHexagon = (
     repository,
     farmingRpc,
   );
+  const updateCmdHandler = new UpdateListingCmdHandler(repository);
+  const deleteCmdHandler = new DeleteListingCmdHandler(repository);
   const getDetailQueryHandler = new GetListingDetailQueryHandler(repository);
   const listQueryHandler = new ListListingQueryHandler(repository);
 
@@ -40,6 +44,8 @@ export const setupListingHexagon = (
     createCmdHandler,
     getDetailQueryHandler,
     listQueryHandler,
+    updateCmdHandler,
+    deleteCmdHandler,
   );
 
   // Wire routes and return router

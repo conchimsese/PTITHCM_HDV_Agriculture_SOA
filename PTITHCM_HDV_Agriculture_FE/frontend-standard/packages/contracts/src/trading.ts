@@ -3,7 +3,7 @@ import { decimalMoneySchema, pageSchema } from './common';
 
 // ─── Enums & Statuses ─────────────────────────────────────────────
 
-export const listingStatusSchema = z.enum(['OPEN', 'LOCKED', 'SOLD']);
+export const listingStatusSchema = z.enum(['OPEN', 'LOCKED', 'SOLD', 'CANCELLED']);
 export type ListingStatus = z.infer<typeof listingStatusSchema>;
 
 export const offerStatusSchema = z.enum(['PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED']);
@@ -22,6 +22,7 @@ export const listingDtoSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   expectedPrice: decimalMoneySchema, // positive decimal string in VND
+  description: z.string().nullable().optional(),
   images: z.array(z.string()).default([]), // 1 to 5 picture URLs
   status: listingStatusSchema,
 });
@@ -31,9 +32,31 @@ export const createListingRequestSchema = z.object({
   plotId: z.string().uuid(),
   cropSeasonId: z.string().uuid(),
   expectedPrice: decimalMoneySchema,
+  description: z.string().trim().max(2000, 'Mô tả tối đa 2000 ký tự').optional(),
   images: z.array(z.string()).min(1, 'Tối thiểu 1 hình ảnh').max(5, 'Tối đa 5 hình ảnh'),
 });
 export type CreateListingRequest = z.infer<typeof createListingRequestSchema>;
+
+export const updateListingRequestSchema = z
+  .object({
+    expectedPrice: decimalMoneySchema.optional(),
+    description: z.string().trim().max(2000, 'Mô tả tối đa 2000 ký tự').nullable().optional(),
+    images: z
+      .array(z.string())
+      .min(1, 'Tối thiểu 1 hình ảnh')
+      .max(5, 'Tối đa 5 hình ảnh')
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      data.expectedPrice !== undefined ||
+      data.description !== undefined ||
+      data.images !== undefined,
+    {
+      message: 'Cần ít nhất một trường cần cập nhật',
+    },
+  );
+export type UpdateListingRequest = z.infer<typeof updateListingRequestSchema>;
 
 export const uploadImagesResponseSchema = z.object({
   urls: z.array(z.string()),

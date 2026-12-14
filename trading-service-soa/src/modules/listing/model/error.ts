@@ -25,3 +25,15 @@ export const ErrFarmingUnavailable = new Error(
 export const ErrFarmerMismatch = new Error(
   'The authenticated farmer does not own the requested plot'
 );
+
+export const ErrDuplicateActiveListing = new Error(
+  'An active listing already exists for this plot and crop season'
+);
+
+export const ErrListingNotEditable = new Error(
+  'Only OPEN listings can be updated or cancelled'
+);
+
+export const ErrListingHasAcceptedOffer = new Error(
+  'Listing cannot be modified or cancelled because an offer has already been accepted'
+);

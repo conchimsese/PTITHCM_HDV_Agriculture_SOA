@@ -6,6 +6,7 @@ import {
   Listing,
   ListingCondDTO,
   ListingResponseDTO,
+  UpdateListingDTO,
 } from "../model";
 
 // ─── Repository Port ────────────────────────────────────
@@ -13,6 +14,10 @@ import {
 export interface IListingRepository {
   insert(listing: Listing): Promise<void>;
   getById(listingId: string): Promise<Listing | null>;
+  findActiveByPlotAndSeason(plotId: string, cropSeasonId: string): Promise<Listing | null>;
+  hasAcceptedOffer(listingId: string): Promise<boolean>;
+  update(listingId: string, data: { expectedPrice?: string; description?: string | null; images?: string[] }): Promise<Listing>;
+  softDelete(listingId: string): Promise<void>;
   list(cond: ListingCondDTO, paging: PagingDTO): Promise<{ items: Listing[]; total: number }>;
 
   /**
@@ -51,6 +56,17 @@ export interface CreateListingCommand {
   dto: CreateListingDTO;
 }
 
+export interface UpdateListingCommand {
+  listingId: string;
+  farmerId: string;
+  dto: UpdateListingDTO;
+}
+
+export interface DeleteListingCommand {
+  listingId: string;
+  farmerId: string;
+}
+
 export interface GetListingDetailQuery {
   listingId: string;
 }
@@ -65,6 +81,12 @@ export interface ListListingQuery {
 export interface IListingUseCase {
   /** Farmer creates a new listing from Farming snapshot. */
   createListing(farmerId: string, dto: CreateListingDTO): Promise<ListingResponseDTO>;
+
+  /** Farmer updates an OPEN listing they own. */
+  updateListing(listingId: string, farmerId: string, dto: UpdateListingDTO): Promise<ListingResponseDTO>;
+
+  /** Farmer soft-deletes (cancels) an OPEN listing they own. */
+  deleteListing(listingId: string, farmerId: string): Promise<void>;
 
   /** Get a single listing by ID. */
   getListing(listingId: string): Promise<ListingResponseDTO>;

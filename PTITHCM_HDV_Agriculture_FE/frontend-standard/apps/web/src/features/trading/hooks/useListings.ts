@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import type { ListingFilterQuery, Page, ListingDTO } from '@agri/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ListingFilterQuery, Page, ListingDTO, UpdateListingRequest } from '@agri/contracts';
 import { tradingApi } from '../../../shared/api/runtime';
 
 /**
@@ -10,6 +10,34 @@ export function useListings(query: ListingFilterQuery = {}) {
   return useQuery<Page<ListingDTO>, Error>({
     queryKey: ['listings', query],
     queryFn: ({ signal }) => tradingApi.getListings(query, signal),
+  });
+}
+
+/**
+ * Hook to update an OPEN listing (expectedPrice / images)
+ */
+export function useUpdateListing() {
+  const queryClient = useQueryClient();
+  return useMutation<ListingDTO, Error, { listingId: string; payload: UpdateListingRequest }>({
+    mutationFn: ({ listingId, payload }) => tradingApi.updateListing(listingId, payload),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ['listings'] });
+      void queryClient.invalidateQueries({ queryKey: ['listing', variables.listingId] });
+    },
+  });
+}
+
+/**
+ * Hook to soft-delete (cancel) an OPEN listing
+ */
+export function useDeleteListing() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: (listingId) => tradingApi.deleteListing(listingId),
+    onSuccess: (_data, listingId) => {
+      void queryClient.invalidateQueries({ queryKey: ['listings'] });
+      void queryClient.invalidateQueries({ queryKey: ['listing', listingId] });
+    },
   });
 }
 

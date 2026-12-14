@@ -9,7 +9,7 @@ import {
   ListingCondDTO,
   ListingStatus,
 } from "@modules/listing/model";
-import { ErrListingNotFound } from "@modules/listing/model/error";
+import { ErrDuplicateActiveListing, ErrListingNotFound } from "@modules/listing/model/error";
 import { ErrOfferNotAccepted, ErrOfferNotFound } from "@modules/offer/model/error";
 
 interface RawListingRow {
@@ -27,24 +27,97 @@ export class PrismaListingRepository implements IListingRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async insert(listing: Listing): Promise<void> {
-    await this.prisma.listing.create({
-      data: {
-        listingId:                listing.listingId,
-        farmerId:                 listing.farmerId,
-        plotId:                   listing.plotId,
-        cropSeasonId:             listing.cropSeasonId,
-        seedType:                 listing.seedType,
-        estimatedYield:           listing.estimatedYield,
-        area:                     listing.area,
-        latitude:                 listing.latitude,
-        longitude:                listing.longitude,
-        expectedPrice:            listing.expectedPrice,
-        images:                   listing.images ?? [],
-        status:                   listing.status,
-        winningContractId:        listing.winningContractId,
-        winningPaymentTrackingId: listing.winningPaymentTrackingId,
+    try {
+      await this.prisma.listing.create({
+        data: {
+          listingId:                listing.listingId,
+          farmerId:                 listing.farmerId,
+          plotId:                   listing.plotId,
+          cropSeasonId:             listing.cropSeasonId,
+          seedType:                 listing.seedType,
+          estimatedYield:           listing.estimatedYield,
+          area:                     listing.area,
+          latitude:                 listing.latitude,
+          longitude:                listing.longitude,
+          expectedPrice:            listing.expectedPrice,
+          description:              listing.description ?? null,
+          images:                   listing.images ?? [],
+          status:                   listing.status,
+          winningContractId:        listing.winningContractId,
+          winningPaymentTrackingId: listing.winningPaymentTrackingId,
+        },
+      });
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        throw AppError.from(ErrDuplicateActiveListing, 409).withCode(
+          'LISTING_ALREADY_EXISTS',
+        );
+      }
+      throw err;
+    }
+  }
+
+  async findActiveByPlotAndSeason(
+    plotId: string,
+    cropSeasonId: string,
+  ): Promise<Listing | null> {
+    const row = await this.prisma.listing.findFirst({
+      where: {
+        plotId,
+        cropSeasonId,
+        status: { not: ListingStatus.CANCELLED },
       },
     });
+    return row ? this.toDomain(row) : null;
+  }
+
+  async hasAcceptedOffer(listingId: string): Promise<boolean> {
+    const count = await this.prisma.offer.count({
+      where: {
+        listingId,
+        status: 'ACCEPTED',
+      },
+    });
+    return count > 0;
+  }
+
+  async update(
+    listingId: string,
+    data: { expectedPrice?: string; description?: string | null; images?: string[] },
+  ): Promise<Listing> {
+    const row = await this.prisma.listing.update({
+      where: { listingId },
+      data: {
+        ...(data.expectedPrice !== undefined ? { expectedPrice: data.expectedPrice } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.images !== undefined ? { images: data.images } : {}),
+        updatedAt: new Date(),
+      },
+    });
+    return this.toDomain(row);
+  }
+
+  async softDelete(listingId: string): Promise<void> {
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.listing.update({
+        where: { listingId },
+        data: {
+          status: ListingStatus.CANCELLED,
+          updatedAt: now,
+        },
+      }),
+      this.prisma.offer.updateMany({
+        where: {
+          listingId,
+          status: 'PENDING',
+        },
+        data: {
+          status: 'CANCELLED',
+          updatedAt: now,
+        },
+      }),
+    ]);
   }
 
   async getById(listingId: string): Promise<Listing | null> {
@@ -63,7 +136,11 @@ export class PrismaListingRepository implements IListingRepository {
     const where: any = {};
 
     if (cond.farmerId) where.farmerId = cond.farmerId;
-    if (cond.status) where.status = cond.status;
+    if (cond.status) {
+      where.status = cond.status;
+    } else {
+      where.status = { not: ListingStatus.CANCELLED };
+    }
     if (cond.seedType) where.seedType = { contains: cond.seedType, mode: 'insensitive' };
 
     if (cond.latitude !== undefined && cond.longitude !== undefined) {
@@ -273,6 +350,7 @@ export class PrismaListingRepository implements IListingRepository {
       latitude:                 this.decimalToNumber(row.latitude),
       longitude:                this.decimalToNumber(row.longitude),
       expectedPrice:            formatMoney(row.expectedPrice),
+      description:              row.description ?? null,
       images:                   Array.isArray(row.images) ? row.images : [],
       status:                   row.status as ListingStatus,
       winningContractId:        row.winningContractId,

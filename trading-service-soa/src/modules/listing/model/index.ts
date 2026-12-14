@@ -4,9 +4,10 @@ import { formatMoney } from "@share/util";
 // ─── Listing Status (BA-SOA §5: OPEN → LOCKED → SOLD) ──
 
 export enum ListingStatus {
-  OPEN   = 'OPEN',
-  LOCKED = 'LOCKED',
-  SOLD   = 'SOLD',
+  OPEN      = 'OPEN',
+  LOCKED    = 'LOCKED',
+  SOLD      = 'SOLD',
+  CANCELLED = 'CANCELLED',
 }
 
 // ─── Domain Entity ──────────────────────────────────────
@@ -22,6 +23,7 @@ export const ListingSchema = z.object({
   latitude:                 z.number().min(-90).max(90),
   longitude:                z.number().min(-180).max(180),
   expectedPrice:            z.string().regex(/^\d+(\.\d{1,2})?$/, 'Must be a decimal string (e.g. "4600000.00")'),
+  description:              z.string().nullable().optional(),
   images:                   z.array(z.string()).optional(),
   status:                   z.nativeEnum(ListingStatus),
   winningContractId:        z.string().uuid().nullable(),
@@ -43,10 +45,37 @@ export const CreateListingDTOSchema = z.object({
     .string()
     .regex(/^\d+(\.\d{1,2})?$/, 'expectedPrice must be a positive decimal string in VND (e.g. "4600000.00")')
     .refine((val) => parseFloat(val) > 0, 'expectedPrice must be greater than 0'),
+  description:   z.string().trim().max(2000, 'description must be at most 2000 characters').optional(),
   images:        z.array(z.string().trim().min(1).max(1000)).max(5).optional(),
 });
 
 export type CreateListingDTO = z.infer<typeof CreateListingDTOSchema>;
+
+// ─── Update DTO (Farmer input) ──────────────────────────
+//   Only mutable fields are allowed (expectedPrice, images).
+//   At least one field must be provided.
+
+export const UpdateListingDTOSchema = z
+  .object({
+    expectedPrice: z
+      .string()
+      .regex(/^\d+(\.\d{1,2})?$/, 'expectedPrice must be a positive decimal string in VND (e.g. "4600000.00")')
+      .refine((val) => parseFloat(val) > 0, 'expectedPrice must be greater than 0')
+      .optional(),
+    description: z.string().trim().max(2000, 'description must be at most 2000 characters').nullable().optional(),
+    images: z.array(z.string().trim().min(1).max(1000)).min(1).max(5).optional(),
+  })
+  .refine(
+    (data) =>
+      data.expectedPrice !== undefined ||
+      data.description !== undefined ||
+      data.images !== undefined,
+    {
+      message: 'At least one of expectedPrice, description, or images must be provided',
+    },
+  );
+
+export type UpdateListingDTO = z.infer<typeof UpdateListingDTOSchema>;
 
 // ─── Filter/Condition DTO ────────────────────────────────
 
@@ -74,6 +103,7 @@ export const ListingResponseDTOSchema = z.object({
   latitude:      z.number(),
   longitude:     z.number(),
   expectedPrice: z.string(),
+  description:   z.string().nullable(),
   images:        z.array(z.string()),
   status:        z.nativeEnum(ListingStatus),
 });
@@ -92,6 +122,7 @@ export function toListingResponseDTO(listing: Listing): ListingResponseDTO {
     latitude:       listing.latitude,
     longitude:      listing.longitude,
     expectedPrice:  formatMoney(listing.expectedPrice),
+    description:    listing.description ?? null,
     images:         listing.images ?? [],
     status:         listing.status,
   };

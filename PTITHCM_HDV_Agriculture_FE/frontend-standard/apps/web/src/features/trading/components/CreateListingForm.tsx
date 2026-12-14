@@ -49,6 +49,7 @@ export function CreateListingForm() {
   const [plotId, setPlotId] = useState(() => searchParams.get('plotId') ?? '');
   const [cropSeasonId, setCropSeasonId] = useState(() => searchParams.get('cropSeasonId') ?? '');
   const [priceInput, setPriceInput] = useState('');
+  const [descriptionInput, setDescriptionInput] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -198,10 +199,12 @@ export function CreateListingForm() {
       const uploadedUrls = await tradingApi.uploadImages(selectedFiles);
 
       // Step 2: Create listing with uploaded image URLs
+      const trimmedDesc = descriptionInput.trim();
       await createListingMutation.mutateAsync({
         plotId: cleanPlotId,
         cropSeasonId: cleanCropSeasonId,
         expectedPrice: cleanPrice,
+        ...(trimmedDesc ? { description: trimmedDesc } : {}),
         images: uploadedUrls,
       });
     } catch (err: unknown) {
@@ -479,6 +482,26 @@ export function CreateListingForm() {
             )}
             <span className="field-hint">
               Nhập số tiền VNĐ cả lô lúa (ví dụ: 90000000 cho 90 triệu đồng).
+            </span>
+          </label>
+
+          {/* Description */}
+          <label className="form-field">
+            <span className="field-label">
+              Mô tả chi tiết lô đất &amp; mùa vụ ({descriptionInput.length}/2000)
+            </span>
+            <textarea
+              name="description"
+              rows={4}
+              maxLength={2000}
+              value={descriptionInput}
+              onChange={(e) => setDescriptionInput(e.target.value)}
+              placeholder="Ví dụ: Lúa ST25 canh tác hữu cơ, đường xe tải vào tận ruộng, dự kiến thu hoạch đầu tháng tới..."
+              className="form-input form-textarea"
+            />
+            <span className="field-hint">
+              Không bắt buộc. Giúp thương lái nắm rõ điều kiện thu hoạch, vận chuyển và chất lượng
+              lúa.
             </span>
           </label>
 

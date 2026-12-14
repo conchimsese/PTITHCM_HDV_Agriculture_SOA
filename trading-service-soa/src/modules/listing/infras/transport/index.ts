@@ -19,8 +19,10 @@ import {
 } from "@share/transport/http-server";
 import {
   CreateListingCommand,
+  DeleteListingCommand,
   GetListingDetailQuery,
   ListListingQuery,
+  UpdateListingCommand,
 } from "@modules/listing/interface";
 import {
   ListingCondDTOSchema,
@@ -45,6 +47,14 @@ export class ListingHTTPService {
     private readonly listQueryHandler: IQueryHandler<
       ListListingQuery,
       PagingResponse<ListingResponseDTO>
+    >,
+    private readonly updateCmdHandler?: ICommandHandler<
+      UpdateListingCommand,
+      ListingResponseDTO
+    >,
+    private readonly deleteCmdHandler?: ICommandHandler<
+      DeleteListingCommand,
+      void
     >,
   ) {}
 
@@ -83,6 +93,63 @@ export class ListingHTTPService {
       }
       const result = await this.getDetailQueryHandler.query({ listingId });
       sendOk(res, result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /api/v1/listings/:listingId
+   * Auth: Bearer JWT, Role: FARMER (owner only)
+   */
+  async updateListingAPI(req: Request, res: Response, next: NextFunction) {
+    try {
+      const requester = res.locals.requester as Requester;
+      const listingId = Array.isArray(req.params.listingId)
+        ? req.params.listingId[0]
+        : req.params.listingId;
+      if (!listingId) {
+        throw AppError.from(ErrInvalidRequest, 400)
+          .withCode("VALIDATION_ERROR")
+          .withLog("listingId is required");
+      }
+      if (!this.updateCmdHandler) {
+        throw new Error("UpdateListingCmdHandler is not configured");
+      }
+      const result = await this.updateCmdHandler.execute({
+        listingId,
+        farmerId: requester.sub,
+        dto: req.body,
+      });
+      sendOk(res, result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * DELETE /api/v1/listings/:listingId
+   * Auth: Bearer JWT, Role: FARMER (owner only)
+   */
+  async deleteListingAPI(req: Request, res: Response, next: NextFunction) {
+    try {
+      const requester = res.locals.requester as Requester;
+      const listingId = Array.isArray(req.params.listingId)
+        ? req.params.listingId[0]
+        : req.params.listingId;
+      if (!listingId) {
+        throw AppError.from(ErrInvalidRequest, 400)
+          .withCode("VALIDATION_ERROR")
+          .withLog("listingId is required");
+      }
+      if (!this.deleteCmdHandler) {
+        throw new Error("DeleteListingCmdHandler is not configured");
+      }
+      await this.deleteCmdHandler.execute({
+        listingId,
+        farmerId: requester.sub,
+      });
+      sendOk(res, { listingId, status: "CANCELLED" });
     } catch (error) {
       next(error);
     }
@@ -384,6 +451,22 @@ export function setupListingRoutes(
     "/listings/:listingId",
     mdlFactory.auth,
     httpService.getListingAPI.bind(httpService),
+  );
+
+  // PATCH /api/v1/listings/:listingId — FARMER owner only
+  router.patch(
+    "/listings/:listingId",
+    mdlFactory.auth,
+    farmerOnly,
+    httpService.updateListingAPI.bind(httpService),
+  );
+
+  // DELETE /api/v1/listings/:listingId — FARMER owner only (soft delete → CANCELLED)
+  router.delete(
+    "/listings/:listingId",
+    mdlFactory.auth,
+    farmerOnly,
+    httpService.deleteListingAPI.bind(httpService),
   );
 
   return router;

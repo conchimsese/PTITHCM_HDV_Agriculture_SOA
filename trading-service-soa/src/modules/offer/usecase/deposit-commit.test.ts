@@ -80,6 +80,30 @@ class MockListingRepository implements IListingRepository {
     return this.listings.find((l) => l.listingId === listingId) || null;
   }
 
+  async findActiveByPlotAndSeason(plotId: string, cropSeasonId: string): Promise<Listing | null> {
+    return (
+      this.listings.find(
+        (l) => l.plotId === plotId && l.cropSeasonId === cropSeasonId && l.status !== ListingStatus.CANCELLED,
+      ) || null
+    );
+  }
+
+  async hasAcceptedOffer(): Promise<boolean> {
+    return false;
+  }
+
+  async update(listingId: string, data: { expectedPrice?: string; images?: string[] }): Promise<Listing> {
+    const listing = this.listings.find((l) => l.listingId === listingId)!;
+    if (data.expectedPrice !== undefined) listing.expectedPrice = data.expectedPrice;
+    if (data.images !== undefined) listing.images = data.images;
+    return listing;
+  }
+
+  async softDelete(listingId: string): Promise<void> {
+    const listing = this.listings.find((l) => l.listingId === listingId);
+    if (listing) listing.status = ListingStatus.CANCELLED;
+  }
+
   async list(
     _cond: ListingCondDTO,
     _paging: PagingDTO,
