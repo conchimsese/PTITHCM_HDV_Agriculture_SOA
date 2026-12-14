@@ -104,10 +104,10 @@ export function ListingOffersPage() {
             <span className="summary-label">Trạng thái bài đăng:</span>
             <span className={`status-pill status-${listing.status.toLowerCase()}`}>
               {listing.status === 'OPEN'
-                ? 'Đang mở (OPEN)'
+                ? 'Đang mở'
                 : listing.status === 'LOCKED'
-                  ? 'Đã nhận cọc (LOCKED)'
-                  : 'Đã hoàn tất (SOLD)'}
+                  ? 'Đã nhận cọc'
+                  : 'Đã hoàn tất'}
             </span>
           </div>
         </div>
@@ -312,7 +312,7 @@ export function ListingOffersPage() {
               >
                 {acceptMutation.isPending
                   ? 'Đang kích hoạt phòng Chat…'
-                  : 'Xác nhận chấp nhận & Mở Chat'}
+                  : 'Xác nhận chấp nhận & mở tin nhắn'}
               </button>
               <button
                 type="button"

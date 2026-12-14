@@ -1,3 +1,4 @@
+import { useConversations } from '../../chat/hooks/useConversations';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -103,6 +104,15 @@ const traderViolations: { code: string; points: string; label: string }[] = [
 export function PaymentsPage() {
   const session = useAccount();
   const [searchParams] = useSearchParams();
+  const conversations = useConversations();
+  const linkedContracts = [
+    ...new Set(
+      conversations.data?.pages
+        .flatMap((page) => page.data)
+        .map((room) => room.contractId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
   const view = searchParams.get('view') ?? 'contracts';
   const [lookup, setLookup] = useState('');
   const [lookupKind, setLookupKind] = useState<'contract' | 'dispute'>(
@@ -177,9 +187,9 @@ export function PaymentsPage() {
           >
             {[
               { value: '', label: 'Tất cả' },
-              { value: 'OPEN', label: 'Chờ tiếp nhận (OPEN)' },
+              { value: 'OPEN', label: 'Chờ tiếp nhận' },
               { value: 'UNDER_REVIEW', label: 'Đang xem xét (UNDER_REVIEW)' },
-              { value: 'RESOLVED', label: 'Đã giải quyết (RESOLVED)' },
+              { value: 'RESOLVED', label: 'Đã giải quyết' },
             ].map((tab) => (
               <button
                 key={tab.value}
@@ -305,74 +315,105 @@ export function PaymentsPage() {
         </section>
       )}
 
-      <details className="lookup-details" open={invalidLookup || undefined}>
-        <summary className="lookup-summary">
-          <span className="lookup-summary-left">
-            <UiIcon name="search" size={16} />
-            {isAdmin
-              ? 'Mở nhanh theo mã hồ sơ tranh chấp (UUID)'
-              : 'Tra cứu nhanh theo mã hợp đồng hoặc tranh chấp (UUID)'}
-          </span>
-          <UiIcon name="chevron" size={16} />
-        </summary>
-        <form
-          className="lookup-inline-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const id = lookup.trim();
-            if (!z.uuid().safeParse(id).success) {
-              setInvalidLookup(true);
-              return;
-            }
-            const target =
-              isAdmin || lookupKind === 'dispute' ? '/payments/disputes/' : '/payments/contracts/';
-            void nav(target + id);
-          }}
-        >
-          {!isAdmin && view === 'disputes' && (
-            <label style={{ flex: '0 0 180px' }}>
-              Loại hồ sơ
-              <select
-                value={lookupKind}
-                onChange={(e) => setLookupKind(e.target.value as 'contract' | 'dispute')}
-              >
-                <option value="dispute">Tranh chấp</option>
-                <option value="contract">Hợp đồng</option>
-              </select>
-            </label>
+      {!isAdmin && view === 'contracts' && linkedContracts.length > 0 && (
+        <section className="panel">
+          <h2>Hợp đồng từ các cuộc trò chuyện</h2>
+          <ul>
+            {linkedContracts.map((id) => (
+              <li key={id}>
+                <Link to={'/payments/contracts/' + id}>
+                  Hợp đồng HĐ-{id.slice(-6).toUpperCase()} · Xem giai đoạn
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {conversations.hasNextPage && (
+            <button
+              type="button"
+              disabled={conversations.isFetchingNextPage}
+              onClick={() => void conversations.fetchNextPage()}
+            >
+              Xem thêm hợp đồng
+            </button>
           )}
-          <label>
-            {isAdmin || (!isAdmin && lookupKind === 'dispute')
-              ? 'Mã tranh chấp (UUID)'
-              : 'Mã hợp đồng (UUID)'}
-            <input
-              value={lookup}
-              placeholder="Ví dụ: 3fa85f64-5717-4562-b3fc-2c963f66afa6"
-              onChange={(e) => {
-                setLookup(e.target.value);
-                setInvalidLookup(false);
-              }}
-              required
-              aria-invalid={invalidLookup}
-              aria-describedby={invalidLookup ? 'payment-lookup-error' : undefined}
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </label>
-          <button type="submit">Mở hồ sơ</button>
-        </form>
-        {invalidLookup && (
-          <p id="payment-lookup-error" className="error" role="alert" style={{ marginTop: '10px' }}>
-            Mã chưa đúng định dạng UUID. Kiểm tra mã rồi thử lại.
-          </p>
-        )}
-      </details>
+        </section>
+      )}
+      {isAdmin && (
+        <details className="lookup-details" open={invalidLookup || undefined}>
+          <summary className="lookup-summary">
+            <span className="lookup-summary-left">
+              <UiIcon name="search" size={16} />
+              {isAdmin
+                ? 'Mở nhanh theo mã hồ sơ tranh chấp'
+                : 'Tra cứu nhanh theo mã hợp đồng hoặc tranh chấp'}
+            </span>
+            <UiIcon name="chevron" size={16} />
+          </summary>
+          <form
+            className="lookup-inline-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const id = lookup.trim();
+              if (!z.uuid().safeParse(id).success) {
+                setInvalidLookup(true);
+                return;
+              }
+              const target =
+                isAdmin || lookupKind === 'dispute'
+                  ? '/payments/disputes/'
+                  : '/payments/contracts/';
+              void nav(target + id);
+            }}
+          >
+            {!isAdmin && view === 'disputes' && (
+              <label style={{ flex: '0 0 180px' }}>
+                Loại hồ sơ
+                <select
+                  value={lookupKind}
+                  onChange={(e) => setLookupKind(e.target.value as 'contract' | 'dispute')}
+                >
+                  <option value="dispute">Tranh chấp</option>
+                  <option value="contract">Hợp đồng</option>
+                </select>
+              </label>
+            )}
+            <label>
+              {isAdmin || (!isAdmin && lookupKind === 'dispute') ? 'Mã tranh chấp' : 'Mã hợp đồng'}
+              <input
+                value={lookup}
+                placeholder="Ví dụ: 3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                onChange={(e) => {
+                  setLookup(e.target.value);
+                  setInvalidLookup(false);
+                }}
+                required
+                aria-invalid={invalidLookup}
+                aria-describedby={invalidLookup ? 'payment-lookup-error' : undefined}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+            <button type="submit">Mở hồ sơ</button>
+          </form>
+          {invalidLookup && (
+            <p
+              id="payment-lookup-error"
+              className="error"
+              role="alert"
+              style={{ marginTop: '10px' }}
+            >
+              Mã chưa đúng định dạng. Kiểm tra mã rồi thử lại.
+            </p>
+          )}
+        </details>
+      )}
     </>
   );
 }
 
-export function ContractPage() {
-  const { contractId = '' } = useParams();
+export function ContractPage({ embeddedId }: { embeddedId?: string }) {
+  const route = useParams();
+  const contractId = embeddedId ?? route.contractId ?? '';
   const session = useAccount();
   const cache = useQueryClient();
   const nav = useNavigate();
@@ -417,8 +458,10 @@ export function ContractPage() {
   }
 
   const c = contract.data;
-  const farmer = session?.role === 'FARMER' && session.accountId === c.farmerId;
-  const trader = session?.role === 'TRADER' && session.accountId === c.traderId;
+  const farmer =
+    Boolean(embeddedId) && session?.role === 'FARMER' && session.accountId === c.farmerId;
+  const trader =
+    Boolean(embeddedId) && session?.role === 'TRADER' && session.accountId === c.traderId;
   const stepProgress = getContractStepProgress(c.status);
 
   return (
@@ -656,10 +699,12 @@ export function CreateContractPage() {
   );
 }
 
-function ContractForm({
+export function ContractForm({
+  submitLabel = 'Lưu hợp đồng',
   initial,
   onSave,
 }: {
+  submitLabel?: string;
   initial?: { totalAmount: string; deliveryDate: string; terms: string };
   onSave: (values: { totalAmount: string; deliveryDate: string; terms: string }) => Promise<void>;
 }) {
@@ -667,6 +712,7 @@ function ContractForm({
   const mutation = useMutation({ mutationFn: onSave });
   return (
     <form
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         setFormError('');
@@ -694,12 +740,12 @@ function ContractForm({
       }}
     >
       <label>
-        Tổng giá trị (VND, ví dụ 92000000.00)
+        Tổng giá trị (đồng)
         <input
           name="amount"
           required
           defaultValue={initial?.totalAmount}
-          placeholder="92000000.00"
+          placeholder="Ví dụ: 92000000"
         />
       </label>
       <label>
@@ -738,7 +784,7 @@ function ContractForm({
         </p>
       )}
       <button disabled={mutation.isPending}>
-        {mutation.isPending ? 'Đang lưu hợp đồng…' : 'Lưu hợp đồng'}
+        {mutation.isPending ? 'Đang lưu hợp đồng…' : submitLabel}
       </button>
     </form>
   );
@@ -872,9 +918,9 @@ export function DisputePage() {
         </div>
         <dl>
           <dt>Mã tranh chấp</dt>
-          <dd className="tabular-nums">{d.disputeId}</dd>
+          <dd className="tabular-nums">{d.disputeId.slice(-6).toUpperCase()}</dd>
           <dt>Mã hợp đồng</dt>
-          <dd className="tabular-nums">{d.contractId}</dd>
+          <dd className="tabular-nums">{d.contractId.slice(-6).toUpperCase()}</dd>
           <dt>Trạng thái</dt>
           <dd>{disputeStatusLabels[d.status] ?? d.status}</dd>
           <dt>Lý do</dt>
@@ -1037,7 +1083,7 @@ export function DisputePage() {
                 return;
               }
               if (isViolation && !z.uuid().safeParse(resolvedLiableId).success) {
-                setDecisionFormError('Cần nhập hoặc chọn đúng UUID tài khoản bên vi phạm.');
+                setDecisionFormError('Cần nhập hoặc chọn đúng mã tài khoản bên vi phạm.');
                 return;
               }
               const selectedRule = activeViolations.find((v) => v.code === violationCode);
@@ -1106,7 +1152,7 @@ export function DisputePage() {
                     value={resolvedLiableId}
                     onChange={(e) => setLiableAccountId(e.target.value)}
                     required
-                    placeholder="UUID tài khoản vi phạm"
+                    placeholder="Mã tài khoản vi phạm"
                   />
                 </label>
               </>

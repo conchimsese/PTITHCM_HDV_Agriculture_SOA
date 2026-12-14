@@ -12,6 +12,39 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+const localizedErrors: Record<string, string> = {
+  INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+  ACCOUNT_NOT_ACTIVE: 'Tài khoản chưa hoạt động hoặc đang bị khóa.',
+  ACCOUNT_NOT_FOUND: 'Không tìm thấy tài khoản.',
+  EMAIL_NOT_VERIFIED: 'Bạn cần xác minh địa chỉ email trước khi đăng nhập.',
+  INVALID_OTP: 'Mã xác minh không đúng hoặc đã hết hạn.',
+  SNAPSHOT_INCOMPLETE:
+    'Mùa vụ chưa có đủ dữ liệu để đăng bán. Hãy kiểm tra giống lúa, sản lượng và vị trí ruộng.',
+  DEPENDENCY_UNAVAILABLE: 'Một dịch vụ đang tạm gián đoạn. Vui lòng thử lại sau.',
+};
+
+const localizedStatuses: Record<number, string> = {
+  400: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+  401: 'Bạn cần đăng nhập lại để tiếp tục.',
+  403: 'Tài khoản của bạn không có quyền thực hiện thao tác này.',
+  404: 'Không tìm thấy dữ liệu yêu cầu.',
+  409: 'Dữ liệu đã thay đổi hoặc thao tác đã được thực hiện. Hãy tải lại và kiểm tra trạng thái.',
+  413: 'Tệp tải lên vượt quá dung lượng cho phép.',
+  415: 'Định dạng tệp không được hỗ trợ.',
+  422: 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.',
+  429: 'Bạn thao tác quá nhanh. Vui lòng đợi rồi thử lại.',
+};
+
+function localizedResponseError(status: number, code: string): string {
+  return (
+    localizedErrors[code] ??
+    localizedStatuses[status] ??
+    (status >= 500
+      ? 'Máy chủ đang gặp lỗi. Vui lòng thử lại sau.'
+      : 'Không thực hiện được yêu cầu. Vui lòng thử lại.')
+  );
+}
+
 export type ApiClient = ReturnType<typeof createApiClient>;
 type Options<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -94,7 +127,7 @@ export function createApiClient(config: {
         throw new ApiError(
           response.status,
           'INVALID_RESPONSE',
-          'Máy chủ trả dữ liệu không đúng JSON.',
+          'Máy chủ phản hồi không đúng định dạng. Vui lòng thử lại.',
         );
       }
       if (!response.ok) {
@@ -102,14 +135,18 @@ export function createApiClient(config: {
         throw new ApiError(
           response.status,
           parsed.success ? parsed.data.code : 'HTTP_ERROR',
-          parsed.success ? parsed.data.message : `Yêu cầu thất bại (${response.status}).`,
+          localizedResponseError(response.status, parsed.success ? parsed.data.code : 'HTTP_ERROR'),
           parsed.success ? parsed.data.traceId : undefined,
         );
       }
       if (!options.schema) return data as T;
       const parsed = options.schema.safeParse(data);
       if (!parsed.success)
-        throw new ApiError(response.status, 'INVALID_RESPONSE', 'Dữ liệu API chưa khớp Contract.');
+        throw new ApiError(
+          response.status,
+          'INVALID_RESPONSE',
+          'Máy chủ trả về dữ liệu không hợp lệ. Vui lòng thử lại.',
+        );
       return parsed.data;
     },
   };

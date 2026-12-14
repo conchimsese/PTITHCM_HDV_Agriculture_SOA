@@ -1,3 +1,5 @@
+import { ContractPage, ContractForm } from '../../payments/pages/PaymentsPage';
+import { paymentsApi } from '../../../shared/api/modules';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -130,7 +132,10 @@ function ConnectedChat() {
                   <span style={{ minWidth: 0 }}>
                     <strong>Giao dịch #{room.offerId.slice(-4).toUpperCase()}</strong>
                     <small className="tabular-nums">
-                      {room.contractId ? 'Đã có hợp đồng' : `${room.unreadCount ?? 0} chưa đọc`}
+                      {!!room.unreadCount && (
+                        <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+                      )}
+                      {room.contractId ? 'Đã có hợp đồng' : 'Cuộc trò chuyện'}
                     </small>
                   </span>
                 </NavLink>
@@ -170,6 +175,9 @@ function Room({ id }: { id: string }) {
   const session = useAccount();
   const cache = useQueryClient();
   const [text, setText] = useState('');
+  const [openedContract, setOpenedContract] = useState<string>();
+  const [drafting, setDrafting] = useState(false);
+  const autoRead = useRef(new Set<string>());
   const [copied, setCopied] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const send = useMutation({
@@ -188,10 +196,6 @@ function Room({ id }: { id: string }) {
     },
     onSuccess: () => void cache.invalidateQueries({ queryKey: ['chat', session?.accountId] }),
   });
-  const read = useMutation({
-    mutationFn: (messageId: string) => chatApi.read(id, messageId),
-    onSuccess: () => void cache.invalidateQueries({ queryKey: ['chat', session?.accountId] }),
-  });
   const unique = new Map(history.data?.pages.flatMap((p) => p.data).map((m) => [m.messageId, m]));
   const messages = [...unique.values()].sort(
     (a, b) =>
@@ -207,18 +211,27 @@ function Room({ id }: { id: string }) {
   const isRetrying = connection.includes('Đang') || connection.includes('thử lại');
   const shortTradeCode = (room.data?.offerId ?? id).slice(-4).toUpperCase();
   const shortRoomCode = id.slice(-4).toUpperCase();
-  const quickReplies =
-    session?.role === 'FARMER'
-      ? [
-          'Lúa đã chín, tuần này cắt được ạ.',
-          'Mời anh xuống xem mẫu lúa ngoài đồng.',
-          'Chốt giá và ngày cân lúa nhé.',
-        ]
-      : [
-          'Bên em đồng ý mức giá, chốt lịch gặt nhé.',
-          'Anh gửi giúp em ảnh lúa thực tế mới nhất.',
-          'Mình soạn hợp đồng và đặt cọc giữ lô nhé.',
-        ];
+  useEffect(() => {
+    function markVisibleRoom() {
+      if (document.visibilityState !== 'visible' || !session?.accountId) return;
+      for (const message of history.data?.pages.flatMap((page) => page.data) ?? []) {
+        if (
+          message.isRead ||
+          message.senderId === session.accountId ||
+          autoRead.current.has(message.messageId)
+        )
+          continue;
+        autoRead.current.add(message.messageId);
+        void chatApi
+          .read(id, message.messageId)
+          .then(() => cache.invalidateQueries({ queryKey: ['chat', session.accountId] }))
+          .catch(() => autoRead.current.delete(message.messageId));
+      }
+    }
+    markVisibleRoom();
+    document.addEventListener('visibilitychange', markVisibleRoom);
+    return () => document.removeEventListener('visibilitychange', markVisibleRoom);
+  }, [cache, history.data, id, session?.accountId]);
 
   return (
     <>
@@ -244,13 +257,11 @@ function Room({ id }: { id: string }) {
             {connection}
           </span>
         </div>
-        {[history.error, room.error, send.error, image.error, read.error]
-          .filter(Boolean)
-          .map((e, i) => (
-            <p className="error" role="alert" key={i}>
-              {e?.message}
-            </p>
-          ))}
+        {[history.error, room.error, send.error, image.error].filter(Boolean).map((e, i) => (
+          <p className="error" role="alert" key={i}>
+            {e?.message}
+          </p>
+        ))}
         {history.error && <button onClick={() => void history.refetch()}>Tải lại tin nhắn</button>}
         {history.hasNextPage && (
           <button
@@ -259,6 +270,45 @@ function Room({ id }: { id: string }) {
           >
             Tin nhắn cũ hơn
           </button>
+        )}
+        {drafting && room.data && session?.role === 'TRADER' && (
+          <section className="chat-contract-pane" aria-label="Soạn hợp đồng">
+            <div className="actions">
+              <h2>Soạn hợp đồng</h2>
+              <button type="button" onClick={() => setDrafting(false)}>
+                Đóng
+              </button>
+            </div>
+            <ContractForm
+              submitLabel="Gửi hợp đồng vào tin nhắn"
+              onSave={async (values) => {
+                const current = room.data;
+                const farmerId = current?.participantIds.find(
+                  (participant) => participant !== session.accountId,
+                );
+                if (!current || !farmerId)
+                  throw Error('Không tìm thấy nông dân trong cuộc trò chuyện.');
+                const contract = await paymentsApi.create({
+                  ...values,
+                  offerId: current.offerId,
+                  conversationId: id,
+                  farmerId,
+                });
+                setDrafting(false);
+                setOpenedContract(contract.contractId);
+                void cache.invalidateQueries({ queryKey: ['chat', session.accountId] });
+                void cache.invalidateQueries({ queryKey: ['payments', session.accountId] });
+              }}
+            />
+          </section>
+        )}
+        {openedContract && (
+          <section className="chat-contract-pane" aria-label="Hợp đồng và tiền cọc">
+            <button type="button" onClick={() => setOpenedContract(undefined)}>
+              Đóng hợp đồng
+            </button>
+            <ContractPage embeddedId={openedContract} />
+          </section>
         )}
         <div className="messages" ref={messagesRef}>
           {history.isPending ? (
@@ -272,7 +322,12 @@ function Room({ id }: { id: string }) {
                 className={'bubble ' + (m.senderId === session?.accountId ? 'mine' : '')}
               >
                 {m.messageType === 'CONTRACT' ? (
-                  <Link to={'/payments/contracts/' + m.contractId}>Xem hợp đồng</Link>
+                  <button
+                    type="button"
+                    onClick={() => setOpenedContract(m.contractId ?? undefined)}
+                  >
+                    Xem hợp đồng
+                  </button>
                 ) : m.messageType === 'IMAGE' && m.attachmentUrl ? (
                   <PrivateImage path={m.attachmentUrl} />
                 ) : (
@@ -285,16 +340,6 @@ function Room({ id }: { id: string }) {
                     </time>
                     {m.isRead ? ' · Đã đọc' : ''}
                   </small>
-                  {m.senderId !== session?.accountId && !m.isRead && (
-                    <button
-                      type="button"
-                      className="bubble-read-action"
-                      disabled={read.isPending}
-                      onClick={() => read.mutate(m.messageId)}
-                    >
-                      Đánh dấu đã đọc
-                    </button>
-                  )}
                 </footer>
               </article>
             ))
@@ -302,22 +347,6 @@ function Room({ id }: { id: string }) {
         </div>
         {room.data?.status === 'ACTIVE' && (
           <>
-            <div className="composer-quick-replies" role="group" aria-label="Mẫu tin nhắn nhanh">
-              {quickReplies.map((reply) => (
-                <button
-                  key={reply}
-                  type="button"
-                  className="composer-quick-chip"
-                  disabled={send.isPending || image.isPending}
-                  onClick={() => {
-                    setText(reply);
-                    composerRef.current?.focus();
-                  }}
-                >
-                  {reply}
-                </button>
-              ))}
-            </div>
             <form
               className="composer-form"
               onSubmit={(e) => {
@@ -425,22 +454,18 @@ function Room({ id }: { id: string }) {
         )}
         <div className="actions">
           {room.data?.contractId ? (
-            <Link to={'/payments/contracts/' + room.data.contractId}>Xem hợp đồng &amp; cọc →</Link>
+            <button
+              type="button"
+              onClick={() => setOpenedContract(room.data?.contractId ?? undefined)}
+            >
+              Xem hợp đồng và tiền cọc
+            </button>
           ) : (
             session?.role === 'TRADER' &&
-            room.data && (
-              <Link
-                to={
-                  '/payments/new?conversationId=' +
-                  id +
-                  '&offerId=' +
-                  room.data.offerId +
-                  '&farmerId=' +
-                  (room.data.participantIds.find((p) => p !== session.accountId) ?? '')
-                }
-              >
-                Soạn hợp đồng →
-              </Link>
+            room.data?.status === 'ACTIVE' && (
+              <button type="button" onClick={() => setDrafting(true)}>
+                Soạn hợp đồng
+              </button>
             )
           )}
           <Link to="/payments">Danh sách hợp đồng &amp; cọc</Link>

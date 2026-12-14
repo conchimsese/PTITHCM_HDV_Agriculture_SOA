@@ -31,10 +31,10 @@ export function OfferCard({
   const chatUrl = `/chat?offerId=${offer.offerId}`;
 
   const statusLabel = {
-    PENDING: { label: 'Đang chờ duyệt (PENDING)', className: 'status-pending' },
-    ACCEPTED: { label: 'Đã chấp nhận (ACCEPTED)', className: 'status-open' },
-    REJECTED: { label: 'Đã từ chối (REJECTED)', className: 'status-rejected' },
-    CANCELLED: { label: 'Đã hủy bỏ (CANCELLED)', className: 'status-cancelled' },
+    PENDING: { label: 'Đang chờ duyệt', className: 'status-pending' },
+    ACCEPTED: { label: 'Đã chấp nhận', className: 'status-open' },
+    REJECTED: { label: 'Đã từ chối', className: 'status-rejected' },
+    CANCELLED: { label: 'Đã hủy bỏ', className: 'status-cancelled' },
   }[offer.status] || { label: offer.status, className: '' };
 
   return (

@@ -12,6 +12,7 @@ export function useConversations() {
     queryFn: ({ pageParam, signal }) => chatApi.rooms(pageParam, signal),
     getNextPageParam: (p) => p.nextCursor ?? undefined,
     enabled: !!session?.tokens && session.role !== 'ADMIN',
+    refetchInterval: 15000,
   });
 }
 export function useChatRoom(id: string | undefined) {
