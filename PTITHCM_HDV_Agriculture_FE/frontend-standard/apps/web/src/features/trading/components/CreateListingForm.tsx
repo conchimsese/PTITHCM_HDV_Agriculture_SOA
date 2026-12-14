@@ -12,6 +12,7 @@ import { UiIcon } from '../../../shared/ui/UiIcon';
 import { tradingApi } from '../../../shared/api/runtime';
 import { useSession } from '../../../shared/hooks/useAuth';
 import { usePlotSeasons, usePlots } from '../../farming/api/farmingApi';
+import { useListings } from '../hooks/useListings';
 
 // Sample plots/seasons for convenient testing and pre-filling
 const SAMPLE_PLOTS = [
@@ -60,14 +61,29 @@ export function CreateListingForm() {
 
   const isDemo = Boolean(session?.isDemo);
   const plotsQuery = usePlots(session?.accountId, !isDemo);
+  const myListingsQuery = useListings(
+    session?.accountId ? { farmerId: session.accountId, page: 0, size: 100 } : {},
+  );
+  const activePairKeys = new Set(
+    (myListingsQuery.data?.items ?? [])
+      .filter((l) => l.status !== 'CANCELLED')
+      .map((l) => `${l.plotId}:${l.cropSeasonId}`),
+  );
+
   const resolvedPlotId = plotId || (!isDemo ? (plotsQuery.data?.items[0]?.plotId ?? '') : '');
   const seasonsQuery = usePlotSeasons(
     session?.accountId,
     resolvedPlotId,
     !isDemo && Boolean(resolvedPlotId),
   );
+  const availableSeasons = seasonsQuery.data?.items ?? [];
+  const firstAvailableSeason = availableSeasons.find(
+    (item) => !activePairKeys.has(`${resolvedPlotId}:${item.cropSeasonId}`),
+  );
   const resolvedSeasonId =
-    cropSeasonId || (!isDemo ? (seasonsQuery.data?.items[0]?.cropSeasonId ?? '') : '');
+    cropSeasonId || (!isDemo ? (firstAvailableSeason?.cropSeasonId ?? '') : '');
+  const allSeasonsAlreadyListed =
+    !isDemo && !seasonsQuery.isPending && availableSeasons.length > 0 && !firstAvailableSeason;
 
   const activePlot = plotsQuery.data?.items.find((item) => item.plotId === resolvedPlotId);
   const activeSeason = seasonsQuery.data?.items.find(
@@ -336,18 +352,39 @@ export function CreateListingForm() {
                       {!seasonsQuery.isPending && (seasonsQuery.data?.items.length ?? 0) === 0 && (
                         <option value="">Thửa ruộng này chưa có mùa vụ nào</option>
                       )}
-                      {seasonsQuery.data?.items.map((item) => (
-                        <option key={item.cropSeasonId} value={item.cropSeasonId}>
-                          {item.seasonName} · Giống {item.cropType}
-                          {item.expectedYield != null
-                            ? ` (${formatYield(Number(item.expectedYield))})`
-                            : ''}
+                      {allSeasonsAlreadyListed && (
+                        <option value="" disabled>
+                          Tất cả mùa vụ của ruộng này đã có bài đăng
                         </option>
-                      ))}
+                      )}
+                      {seasonsQuery.data?.items.map((item) => {
+                        const alreadyListed = activePairKeys.has(
+                          `${resolvedPlotId}:${item.cropSeasonId}`,
+                        );
+                        return (
+                          <option
+                            key={item.cropSeasonId}
+                            value={item.cropSeasonId}
+                            disabled={alreadyListed}
+                          >
+                            {item.seasonName} · Giống {item.cropType}
+                            {item.expectedYield != null
+                              ? ` (${formatYield(Number(item.expectedYield))})`
+                              : ''}
+                            {alreadyListed ? ' — (Đã có bài đăng)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                     {!seasonsQuery.isPending && (seasonsQuery.data?.items.length ?? 0) === 0 ? (
                       <span className="field-hint">
                         Thửa ruộng này chưa có mùa vụ. <Link to="/ruong-vu">Tạo mùa vụ mới →</Link>
+                      </span>
+                    ) : allSeasonsAlreadyListed ? (
+                      <span className="field-hint counter-warning">
+                        Tất cả mùa vụ của thửa ruộng này đã có bài đăng hoạt động. Hãy chọn thửa
+                        ruộng khác hoặc hủy bài đăng cũ trong{' '}
+                        <Link to="/bai-dang">Bài đăng của tôi</Link>.
                       </span>
                     ) : (
                       activeSeason && (
