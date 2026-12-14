@@ -79,6 +79,11 @@ export function ListingDetailPage() {
       desc: 'Hợp đồng đã hoàn thành nghiệm thu và bàn giao lúa thành công.',
       className: 'status-sold',
     },
+    CANCELLED: {
+      label: 'Đã hủy bài đăng',
+      desc: 'Bài đăng này đã được nông dân hủy.',
+      className: 'status-cancelled',
+    },
   };
 
   const statusInfo = statusMap[listing.status] || {
@@ -217,6 +222,14 @@ export function ListingDetailPage() {
             )}
           </div>
         </div>
+
+        {/* Description Section */}
+        <section className="listing-description-box">
+          <h3 className="section-title">Mô tả chi tiết lô đất &amp; mùa vụ</h3>
+          <p className={listing.description ? 'listing-description-text' : 'listing-description-empty'}>
+            {listing.description || 'Người bán chưa thêm mô tả chi tiết'}
+          </p>
+        </section>
 
         {/* Specifications Grid */}
         <h3 className="section-title">Thông số mùa vụ canh tác</h3>

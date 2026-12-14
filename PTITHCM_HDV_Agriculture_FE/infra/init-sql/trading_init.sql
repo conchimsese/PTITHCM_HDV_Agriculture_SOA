@@ -2,10 +2,12 @@
 
 DO $$
 BEGIN
-    CREATE TYPE "ListingStatus" AS ENUM ('OPEN', 'LOCKED', 'SOLD');
+    CREATE TYPE "ListingStatus" AS ENUM ('OPEN', 'LOCKED', 'SOLD', 'CANCELLED');
 EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
+
+ALTER TYPE "ListingStatus" ADD VALUE IF NOT EXISTS 'CANCELLED';
 
 DO $$
 BEGIN
@@ -28,6 +30,7 @@ CREATE TABLE IF NOT EXISTS listings (
     latitude DECIMAL(9, 6) NOT NULL,
     longitude DECIMAL(9, 6) NOT NULL,
     expected_price DECIMAL(18, 2) NOT NULL,
+    description TEXT,
     images TEXT[] NOT NULL DEFAULT '{}',
     status "ListingStatus" NOT NULL DEFAULT 'OPEN',
     winning_contract_id UUID,
@@ -83,3 +86,9 @@ CREATE TABLE IF NOT EXISTS outbox_events (
 );
 
 CREATE INDEX IF NOT EXISTS outbox_events_published_at_idx ON outbox_events(published_at);
+
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS description TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS listings_active_plot_season_uidx
+ON listings (plot_id, crop_season_id)
+WHERE status <> 'CANCELLED';

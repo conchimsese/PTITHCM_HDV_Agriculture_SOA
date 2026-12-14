@@ -21,6 +21,7 @@ import { parseMultipartFormData } from "../infras/transport";
 
 class MockListingRepository implements IListingRepository {
   public listings: Listing[] = [];
+  public acceptedListingIds = new Set<string>();
 
   async insert(listing: Listing): Promise<void> {
     this.listings.push(listing);
@@ -30,8 +31,49 @@ class MockListingRepository implements IListingRepository {
     return this.listings.find((l) => l.listingId === listingId) || null;
   }
 
+  async findActiveByPlotAndSeason(plotId: string, cropSeasonId: string): Promise<Listing | null> {
+    return (
+      this.listings.find(
+        (l) =>
+          l.plotId === plotId &&
+          l.cropSeasonId === cropSeasonId &&
+          l.status !== ListingStatus.CANCELLED,
+      ) || null
+    );
+  }
+
+  async hasAcceptedOffer(listingId: string): Promise<boolean> {
+    return this.acceptedListingIds.has(listingId);
+  }
+
+  async update(
+    listingId: string,
+    data: { expectedPrice?: string; description?: string | null; images?: string[] },
+  ): Promise<Listing> {
+    const listing = this.listings.find((l) => l.listingId === listingId);
+    if (!listing) throw new Error("Not found");
+    if (data.expectedPrice !== undefined) listing.expectedPrice = data.expectedPrice;
+    if (data.description !== undefined) listing.description = data.description;
+    if (data.images !== undefined) listing.images = data.images;
+    listing.updatedAt = new Date();
+    return listing;
+  }
+
+  async softDelete(listingId: string): Promise<void> {
+    const listing = this.listings.find((l) => l.listingId === listingId);
+    if (listing) {
+      listing.status = ListingStatus.CANCELLED;
+      listing.updatedAt = new Date();
+    }
+  }
+
   async list(cond: ListingCondDTO, paging: PagingDTO): Promise<{ items: Listing[]; total: number }> {
     let filtered = [...this.listings];
+    if (cond.status) {
+      filtered = filtered.filter((l) => l.status === cond.status);
+    } else {
+      filtered = filtered.filter((l) => l.status !== ListingStatus.CANCELLED);
+    }
     if (cond.farmerId) {
       filtered = filtered.filter((l) => l.farmerId === cond.farmerId);
     }
@@ -300,6 +342,94 @@ describe("ListingUseCase", () => {
     assert.strictEqual(parts.length, 1);
     assert.strictEqual(parts[0].fieldName, "images");
     assert.deepStrictEqual(parts[0].data, pngHeader);
+  });
+
+  it("blocks duplicate active listing for the same (plotId, cropSeasonId) with 409 and allows re-listing after delete", async () => {
+    const repo = new MockListingRepository();
+    const farming = new MockFarmingRpc();
+    farming.snapshotToReturn = {
+      plotId,
+      farmerId,
+      area: 2.5,
+      latitude: 10.76,
+      longitude: 106.66,
+      currentSeason: { cropSeasonId, cropType: "ST25", expectedYield: 15 },
+    };
+    const useCase = new ListingUseCase(repo, farming);
+
+    const first = await useCase.createListing(farmerId, {
+      plotId,
+      cropSeasonId,
+      expectedPrice: "5000000",
+    });
+
+    await assert.rejects(
+      () => useCase.createListing(farmerId, { plotId, cropSeasonId, expectedPrice: "5200000" }),
+      (err: any) => err instanceof AppError && err.getStatusCode() === 409 && err.getCode() === "LISTING_ALREADY_EXISTS",
+    );
+
+    // Soft delete first listing, then re-create should succeed
+    await useCase.deleteListing(first.listingId, farmerId);
+    const listAfterDelete = await useCase.listListings({}, { page: 0, size: 10 });
+    assert.strictEqual(listAfterDelete.items.length, 0);
+
+    const second = await useCase.createListing(farmerId, {
+      plotId,
+      cropSeasonId,
+      expectedPrice: "5200000",
+    });
+    assert.strictEqual(second.status, ListingStatus.OPEN);
+    assert.notStrictEqual(second.listingId, first.listingId);
+  });
+
+  it("allows owner to update OPEN listing and blocks non-owner, LOCKED, or ACCEPTED-offer listings", async () => {
+    const repo = new MockListingRepository();
+    const farming = new MockFarmingRpc();
+    farming.snapshotToReturn = {
+      plotId,
+      farmerId,
+      area: 2.5,
+      latitude: 10.76,
+      longitude: 106.66,
+      currentSeason: { cropSeasonId, cropType: "ST25", expectedYield: 15 },
+    };
+    const useCase = new ListingUseCase(repo, farming);
+    const created = await useCase.createListing(farmerId, {
+      plotId,
+      cropSeasonId,
+      expectedPrice: "5000000",
+      description: "  Lúa ST25 canh tác hữu cơ  ",
+    });
+    assert.strictEqual(created.description, "Lúa ST25 canh tác hữu cơ");
+
+    const updated = await useCase.updateListing(created.listingId, farmerId, {
+      expectedPrice: "5500000",
+      description: "Đã cập nhật mô tả mới",
+    });
+    assert.strictEqual(updated.expectedPrice, "5500000.00");
+    assert.strictEqual(updated.description, "Đã cập nhật mô tả mới");
+
+    await assert.rejects(
+      () => useCase.updateListing(created.listingId, farmerId, { description: "a".repeat(2001) }),
+    );
+
+    await assert.rejects(
+      () => useCase.updateListing(created.listingId, "99999999-9999-9999-9999-999999999999", { expectedPrice: "6000000" }),
+      (err: any) => err instanceof AppError && err.getStatusCode() === 403,
+    );
+
+    repo.acceptedListingIds.add(created.listingId);
+    await assert.rejects(
+      () => useCase.updateListing(created.listingId, farmerId, { expectedPrice: "6000000" }),
+      (err: any) => err instanceof AppError && err.getStatusCode() === 409 && err.getCode() === "LISTING_HAS_ACCEPTED_OFFER",
+    );
+
+    repo.acceptedListingIds.delete(created.listingId);
+    repo.listings[0].status = ListingStatus.LOCKED;
+    await assert.rejects(
+      () => useCase.deleteListing(created.listingId, farmerId),
+      (err: any) => err instanceof AppError && err.getStatusCode() === 409 && err.getCode() === "LISTING_NOT_EDITABLE",
+    );
   });
 });
 

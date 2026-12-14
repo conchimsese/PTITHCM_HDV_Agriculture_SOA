@@ -12,6 +12,7 @@ enum ListingStatus {
   OPEN
   LOCKED
   SOLD
+  CANCELLED
 }
 
 enum OfferStatus {
@@ -34,6 +35,7 @@ model Listing {
   latitude                 Decimal       @db.Decimal(9, 6)
   longitude                Decimal       @db.Decimal(9, 6)
   expectedPrice            Decimal       @map("expected_price") @db.Decimal(18, 2)
+  description              String?       @db.Text
   images                   String[]      @default([])
   status                   ListingStatus @default(OPEN)
   winningContractId        String?       @map("winning_contract_id") @db.Uuid

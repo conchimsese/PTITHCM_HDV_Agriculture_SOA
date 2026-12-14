@@ -5,6 +5,7 @@ import {
   DepositCommitResult,
   ListingCondDTO,
   ListingResponseDTO,
+  UpdateListingDTO,
 } from "../model";
 import { ErrListingAlreadyCommitted } from "../model/error";
 import {
@@ -13,12 +14,16 @@ import {
   IListingUseCase,
 } from "../interface";
 import { CreateNewListingCmdHandler } from "./create-new-listing";
+import { DeleteListingCmdHandler } from "./delete-listing";
 import { GetListingDetailQueryHandler } from "./get-listing-detail";
 import { ListListingQueryHandler } from "./list-listing";
+import { UpdateListingCmdHandler } from "./update-listing";
 
 export * from "./create-new-listing";
+export * from "./delete-listing";
 export * from "./get-listing-detail";
 export * from "./list-listing";
+export * from "./update-listing";
 
 /**
  * Composite Listing Use Case facade.
@@ -27,6 +32,8 @@ export * from "./list-listing";
 export class ListingUseCase implements IListingUseCase {
   private readonly repository: IListingRepository;
   private readonly createCmdHandler: CreateNewListingCmdHandler;
+  private readonly updateCmdHandler: UpdateListingCmdHandler;
+  private readonly deleteCmdHandler: DeleteListingCmdHandler;
   private readonly getDetailQueryHandler: GetListingDetailQueryHandler;
   private readonly listQueryHandler: ListListingQueryHandler;
 
@@ -39,6 +46,8 @@ export class ListingUseCase implements IListingUseCase {
       repository,
       farmingRpc,
     );
+    this.updateCmdHandler = new UpdateListingCmdHandler(repository);
+    this.deleteCmdHandler = new DeleteListingCmdHandler(repository);
     this.getDetailQueryHandler = new GetListingDetailQueryHandler(repository);
     this.listQueryHandler = new ListListingQueryHandler(repository);
   }
@@ -48,6 +57,18 @@ export class ListingUseCase implements IListingUseCase {
     dto: CreateListingDTO,
   ): Promise<ListingResponseDTO> {
     return this.createCmdHandler.execute({ farmerId, dto });
+  }
+
+  async updateListing(
+    listingId: string,
+    farmerId: string,
+    dto: UpdateListingDTO,
+  ): Promise<ListingResponseDTO> {
+    return this.updateCmdHandler.execute({ listingId, farmerId, dto });
+  }
+
+  async deleteListing(listingId: string, farmerId: string): Promise<void> {
+    return this.deleteCmdHandler.execute({ listingId, farmerId });
   }
 
   async getListing(listingId: string): Promise<ListingResponseDTO> {

@@ -4,6 +4,7 @@ import {
   feedParamsSchema,
   listingFilterQuerySchema,
   offerFilterQuerySchema,
+  updateListingRequestSchema,
   type CreateListingRequest,
   type CreateOfferRequest,
   type FeedParams,
@@ -13,6 +14,7 @@ import {
   type OfferDTO,
   type OfferFilterQuery,
   type Page,
+  type UpdateListingRequest,
 } from '@agri/contracts';
 import type { TradingApi } from './trading';
 import { ApiError } from './http';
@@ -177,6 +179,7 @@ export const mockTradingApi: TradingApi = {
       latitude: 10.762622,
       longitude: 106.660172,
       expectedPrice: valid.expectedPrice,
+      description: valid.description && valid.description.length > 0 ? valid.description : null,
       images:
         valid.images && valid.images.length > 0
           ? valid.images
@@ -239,6 +242,32 @@ export const mockTradingApi: TradingApi = {
       throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy bài đăng');
     }
     return found;
+  },
+
+  async updateListing(listingId: string, payload: UpdateListingRequest): Promise<ListingDTO> {
+    const valid = updateListingRequestSchema.parse(payload);
+    const idx = mockListings.findIndex((item) => item.listingId === listingId);
+    if (idx === -1) {
+      throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy bài đăng');
+    }
+    const updated: ListingDTO = {
+      ...mockListings[idx],
+      ...(valid.expectedPrice !== undefined ? { expectedPrice: valid.expectedPrice } : {}),
+      ...(valid.description !== undefined
+        ? { description: valid.description === null || valid.description.length === 0 ? null : valid.description }
+        : {}),
+      ...(valid.images !== undefined ? { images: valid.images } : {}),
+    };
+    mockListings[idx] = updated;
+    return updated;
+  },
+
+  async deleteListing(listingId: string): Promise<void> {
+    const idx = mockListings.findIndex((item) => item.listingId === listingId);
+    if (idx === -1) {
+      throw new ApiError(404, 'LISTING_NOT_FOUND', 'Không tìm thấy bài đăng');
+    }
+    mockListings[idx] = { ...mockListings[idx], status: 'CANCELLED' };
   },
 
   async createOffer(payload: CreateOfferRequest): Promise<OfferDTO> {

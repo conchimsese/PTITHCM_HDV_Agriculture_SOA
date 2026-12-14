@@ -15,6 +15,7 @@ import {
   toListingResponseDTO,
 } from "../model";
 import {
+  ErrDuplicateActiveListing,
   ErrFarmerMismatch,
   ErrSnapshotIncomplete,
 } from "../model/error";
@@ -69,7 +70,18 @@ export class CreateNewListingCmdHandler
       );
     }
 
-    // 5. Build listing entity — map Farming fields to Trading fields (BA-SOA §7)
+    // 5. Enforce 1 active listing per (plotId, cropSeasonId)
+    const existingActive = await this.repository.findActiveByPlotAndSeason(
+      validatedDto.plotId,
+      validatedDto.cropSeasonId,
+    );
+    if (existingActive) {
+      throw AppError.from(ErrDuplicateActiveListing, 409).withCode(
+        "LISTING_ALREADY_EXISTS",
+      );
+    }
+
+    // 6. Build listing entity — map Farming fields to Trading fields (BA-SOA §7)
     const now = new Date();
     const listing: Listing = {
       listingId: v7(),
@@ -82,6 +94,10 @@ export class CreateNewListingCmdHandler
       latitude: snapshot.latitude,
       longitude: snapshot.longitude,
       expectedPrice: formatMoney(validatedDto.expectedPrice),
+      description:
+        validatedDto.description !== undefined && validatedDto.description.length > 0
+          ? validatedDto.description
+          : null,
       images: validatedDto.images ?? [],
       status: ListingStatus.OPEN,
       winningContractId: null,

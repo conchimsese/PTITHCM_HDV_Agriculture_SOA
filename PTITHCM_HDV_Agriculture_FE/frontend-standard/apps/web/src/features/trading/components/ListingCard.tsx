@@ -43,6 +43,7 @@ export function ListingCard({ listing, userCoords, currentUserId, onMakeOffer }:
     OPEN: { label: 'Đang mở nhận báo giá', className: 'status-open' },
     LOCKED: { label: 'Đã nhận cọc', className: 'status-locked' },
     SOLD: { label: 'Đã hoàn tất bán', className: 'status-sold' },
+    CANCELLED: { label: 'Đã hủy', className: 'status-cancelled' },
   };
 
   const currentStatus = statusMap[listing.status] || {

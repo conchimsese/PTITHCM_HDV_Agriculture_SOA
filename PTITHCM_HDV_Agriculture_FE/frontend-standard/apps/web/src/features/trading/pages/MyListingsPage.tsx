@@ -1,16 +1,29 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { ListingStatus } from '@agri/contracts';
+import type { ListingDTO, ListingStatus } from '@agri/contracts';
 import { useSession } from '../../../shared/hooks/useAuth';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { formatArea, formatVND, formatYield } from '../../../shared/utils/formatters';
-import { useListings } from '../hooks/useListings';
+import { QuickOfferModal } from '../components/QuickOfferModal';
+import { useDeleteListing, useListings, useUpdateListing } from '../hooks/useListings';
 import './trading.css';
 
 export function MyListingsPage() {
   const session = useSession();
   const [statusFilter, setStatusFilter] = useState<ListingStatus | ''>('');
   const [page, setPage] = useState(0);
+  const [editingListing, setEditingListing] = useState<ListingDTO | null>(null);
+  const [editPrice, setEditPrice] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [deletingListing, setDeletingListing] = useState<ListingDTO | null>(null);
+  const [offerListing, setOfferListing] = useState<ListingDTO | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null,
+  );
+
+  const updateMutation = useUpdateListing();
+  const deleteMutation = useDeleteListing();
 
   const { data, isLoading, isError, error, refetch, isFetching } = useListings({
     farmerId: session?.accountId,
@@ -32,7 +45,59 @@ export function MyListingsPage() {
     { id: 'OPEN', label: 'Đang mở (OPEN)' },
     { id: 'LOCKED', label: 'Đã nhận cọc (LOCKED)' },
     { id: 'SOLD', label: 'Đã hoàn tất (SOLD)' },
+    { id: 'CANCELLED', label: 'Đã hủy (CANCELLED)' },
   ];
+
+  const openEditModal = (listing: ListingDTO) => {
+    setEditingListing(listing);
+    setEditPrice(String(parseFloat(listing.expectedPrice)));
+    setEditDescription(listing.description ?? '');
+    setEditError(null);
+    setFeedback(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingListing) return;
+    const trimmed = editPrice.trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(trimmed) || parseFloat(trimmed) <= 0) {
+      setEditError('Giá mong muốn phải là số dương hợp lệ (VD: 5500000).');
+      return;
+    }
+    const trimmedDesc = editDescription.trim();
+    if (trimmedDesc.length > 2000) {
+      setEditError('Mô tả tối đa 2000 ký tự.');
+      return;
+    }
+    try {
+      await updateMutation.mutateAsync({
+        listingId: editingListing.listingId,
+        payload: {
+          expectedPrice: trimmed,
+          description: trimmedDesc.length > 0 ? trimmedDesc : null,
+        },
+      });
+      setFeedback({ type: 'success', message: 'Cập nhật bài đăng thành công.' });
+      setEditingListing(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : 'Không thể cập nhật bài đăng.');
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingListing) return;
+    try {
+      await deleteMutation.mutateAsync(deletingListing.listingId);
+      setFeedback({ type: 'success', message: 'Đã hủy bài đăng thành công.' });
+      setDeletingListing(null);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Không thể hủy bài đăng.',
+      });
+      setDeletingListing(null);
+    }
+  };
 
   return (
     <div className="trading-page my-listings-page">
@@ -144,10 +209,11 @@ export function MyListingsPage() {
             </thead>
             <tbody>
               {data.items.map((item) => {
-                const statusMap = {
+                const statusMap: Record<ListingStatus, { label: string; className: string }> = {
                   OPEN: { label: 'Đang mở (OPEN)', className: 'status-open' },
                   LOCKED: { label: 'Đã nhận cọc (LOCKED)', className: 'status-locked' },
                   SOLD: { label: 'Đã bán (SOLD)', className: 'status-sold' },
+                  CANCELLED: { label: 'Đã hủy (CANCELLED)', className: 'status-cancelled' },
                 };
                 const s = statusMap[item.status] || {
                   label: item.status,
@@ -179,17 +245,60 @@ export function MyListingsPage() {
                       {item.latitude.toFixed(3)}, {item.longitude.toFixed(3)}
                     </td>
                     <td className="align-right" data-label="Thao tác">
-                      <div className="table-actions">
-                        <Link to={`/bai-dang/${item.listingId}`} className="table-btn view">
-                          Chi tiết
-                        </Link>
-                        <Link
-                          to={`/bai-dang/${item.listingId}/bao-gia`}
-                          className="table-btn offers"
-                        >
-                          Báo giá
-                        </Link>
-                      </div>
+                      {(() => {
+                        const isOwner =
+                          Boolean(session?.accountId) && session?.accountId === item.farmerId;
+                        const isFarmerOwner = session?.role === 'FARMER' && isOwner;
+                        const isTrader = session?.role === 'TRADER';
+                        const isOpen = item.status === 'OPEN';
+
+                        return (
+                          <div className="table-actions">
+                            <Link to={`/bai-dang/${item.listingId}`} className="table-btn view">
+                              Chi tiết
+                            </Link>
+                            {isFarmerOwner && (
+                              <>
+                                <Link
+                                  to={`/bai-dang/${item.listingId}/bao-gia`}
+                                  className="table-btn offers"
+                                >
+                                  Xem báo giá
+                                </Link>
+                                <button
+                                  type="button"
+                                  className="table-btn edit"
+                                  disabled={!isOpen}
+                                  onClick={() => openEditModal(item)}
+                                >
+                                  Chỉnh sửa
+                                </button>
+                                <button
+                                  type="button"
+                                  className="table-btn delete"
+                                  disabled={!isOpen}
+                                  onClick={() => {
+                                    setFeedback(null);
+                                    setDeletingListing(item);
+                                  }}
+                                >
+                                  Xóa
+                                </button>
+                              </>
+                            )}
+                            {isTrader && (
+                              <button
+                                type="button"
+                                className="table-btn offers"
+                                disabled={!isOpen}
+                                onClick={() => setOfferListing(item)}
+                              >
+                                Gửi báo giá
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                   </tr>
                 );
@@ -223,6 +332,116 @@ export function MyListingsPage() {
           )}
         </div>
       )}
+      {/* Feedback Banner */}
+      {feedback && (
+        <div
+          className={`listing-feedback-banner ${feedback.type}`}
+          role={feedback.type === 'error' ? 'alert' : 'status'}
+        >
+          <span>{feedback.message}</span>
+          <button
+            type="button"
+            className="feedback-close-btn"
+            onClick={() => setFeedback(null)}
+            aria-label="Đóng thông báo"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Edit Listing Modal */}
+      {editingListing && (
+        <div className="listing-modal-backdrop" role="dialog" aria-modal="true" aria-label="Chỉnh sửa bài đăng">
+          <div className="listing-modal-card">
+            <h3>Chỉnh sửa bài đăng ({editingListing.seedType})</h3>
+            <p className="listing-modal-sub">
+              Thửa ruộng & mùa vụ được giữ nguyên. Bạn có thể cập nhật giá mong muốn.
+            </p>
+            <form onSubmit={(e) => void handleSaveEdit(e)} className="listing-modal-form">
+              <label htmlFor="edit-expected-price">Giá mong muốn (VND)</label>
+              <input
+                id="edit-expected-price"
+                type="number"
+                min="1"
+                step="any"
+                className="form-input"
+                value={editPrice}
+                onChange={(e) => setEditPrice(e.target.value)}
+                required
+              />
+              <label htmlFor="edit-description">
+                Mô tả chi tiết lô đất &amp; mùa vụ ({editDescription.length}/2000)
+              </label>
+              <textarea
+                id="edit-description"
+                rows={4}
+                maxLength={2000}
+                className="form-input form-textarea"
+                placeholder="Ví dụ: Lúa thu hoạch sạch, đường xe tải vào tận ruộng, hỗ trợ cân tại bờ..."
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+              />
+              {editError && <p className="listing-modal-error">{editError}</p>}
+              <div className="listing-modal-actions">
+                <button
+                  type="button"
+                  className="cancel-btn"
+                  onClick={() => setEditingListing(null)}
+                  disabled={updateMutation.isPending}
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={updateMutation.isPending}
+                >
+                  {updateMutation.isPending ? 'Đang lưu...' : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deletingListing && (
+        <div className="listing-modal-backdrop" role="dialog" aria-modal="true" aria-label="Xác nhận xóa bài đăng">
+          <div className="listing-modal-card">
+            <h3>Xác nhận hủy bài đăng</h3>
+            <p className="listing-modal-sub">
+              Bạn có chắc chắn muốn hủy bài đăng <strong>{deletingListing.seedType}</strong> (
+              {formatVND(deletingListing.expectedPrice)})? Các báo giá đang chờ sẽ bị hủy và bạn có
+              thể đăng lại cho thửa ruộng & mùa vụ này sau khi hủy.
+            </p>
+            <div className="listing-modal-actions">
+              <button
+                type="button"
+                className="cancel-btn"
+                onClick={() => setDeletingListing(null)}
+                disabled={deleteMutation.isPending}
+              >
+                Quay lại
+              </button>
+              <button
+                type="button"
+                className="danger-button"
+                onClick={() => void handleConfirmDelete()}
+                disabled={deleteMutation.isPending}
+              >
+                {deleteMutation.isPending ? 'Đang xóa...' : 'Xác nhận hủy'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Quick Offer Modal for Trader */}
+      <QuickOfferModal
+        listing={offerListing}
+        isOpen={Boolean(offerListing)}
+        onClose={() => setOfferListing(null)}
+      />
     </div>
   );
 }

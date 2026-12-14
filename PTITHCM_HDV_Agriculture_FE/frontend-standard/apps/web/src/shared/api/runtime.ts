@@ -52,6 +52,14 @@ export const tradingApi: TradingApi = {
     getSession()?.isDemo
       ? mockTradingApi.getListingDetail(id, signal)
       : realTradingApi.getListingDetail(id, signal),
+  updateListing: (id, payload, signal) =>
+    getSession()?.isDemo
+      ? mockTradingApi.updateListing(id, payload, signal)
+      : realTradingApi.updateListing(id, payload, signal),
+  deleteListing: (id, signal) =>
+    getSession()?.isDemo
+      ? mockTradingApi.deleteListing(id, signal)
+      : realTradingApi.deleteListing(id, signal),
   createOffer: (payload, key, signal) =>
     getSession()?.isDemo
       ? mockTradingApi.createOffer(payload, key, signal)

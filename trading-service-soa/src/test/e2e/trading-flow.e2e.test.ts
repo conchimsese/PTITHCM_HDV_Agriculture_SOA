@@ -94,6 +94,29 @@ class InMemoryListingRepository implements IListingRepository {
     return found ? { ...found } : null;
   }
 
+  async findActiveByPlotAndSeason(plotId: string, cropSeasonId: string): Promise<Listing | null> {
+    const found = this.listings.find(
+      (l) => l.plotId === plotId && l.cropSeasonId === cropSeasonId && l.status !== ListingStatus.CANCELLED,
+    );
+    return found ? { ...found } : null;
+  }
+
+  async hasAcceptedOffer(listingId: string): Promise<boolean> {
+    return Boolean(this.offerRepo?.offers.some((o) => o.listingId === listingId && o.status === "ACCEPTED"));
+  }
+
+  async update(listingId: string, data: { expectedPrice?: string; images?: string[] }): Promise<Listing> {
+    const listing = this.listings.find((l) => l.listingId === listingId)!;
+    if (data.expectedPrice !== undefined) listing.expectedPrice = data.expectedPrice;
+    if (data.images !== undefined) listing.images = data.images;
+    return { ...listing };
+  }
+
+  async softDelete(listingId: string): Promise<void> {
+    const listing = this.listings.find((l) => l.listingId === listingId);
+    if (listing) listing.status = ListingStatus.CANCELLED;
+  }
+
   async list(
     cond: ListingCondDTO,
     paging: PagingDTO,
