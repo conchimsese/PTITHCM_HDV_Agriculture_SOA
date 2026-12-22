@@ -115,11 +115,12 @@ select:focus-visible {
   min-height: 44px;
 }
 .user-card {
-  border: 1px solid #dce6dd;
-  border-radius: 18px;
+  border: 1px solid var(--v5-border, #dce4da);
+  border-radius: 16px;
   background: #fff;
-  padding: 28px;
+  padding: 24px;
   min-width: 0;
+  box-shadow: var(--v5-shadow-card);
 }
 .user-card h2 {
   font-size: 19px;
@@ -446,9 +447,13 @@ select:focus-visible {
   min-height: 44px;
 }
 
-.user-sidebar nav a.active,
-.user-sidebar nav a:hover {
+.user-sidebar nav a.active {
   background: #ffffff28;
+}
+@media (hover: hover) and (pointer: fine) {
+  .user-sidebar nav a:hover {
+    background: #ffffff22;
+  }
 }
 
 .user-sidebar .user-brand {

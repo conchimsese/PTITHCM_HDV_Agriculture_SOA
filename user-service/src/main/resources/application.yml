@@ -122,6 +122,8 @@ user:
       - username: ${ADMIN_2_USERNAME:}
         email: ${ADMIN_2_EMAIL:}
         password: ${ADMIN_2_PASSWORD:}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
   sms:
     api-key: ${ESMS_API_KEY:}
     secret-key: ${ESMS_SECRET_KEY:}

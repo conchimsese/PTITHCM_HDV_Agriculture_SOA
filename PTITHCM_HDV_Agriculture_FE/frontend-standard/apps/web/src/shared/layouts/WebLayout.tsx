@@ -84,7 +84,7 @@ const sidebarGroups = [
   },
   {
     key: 'trade',
-    label: 'Mua bán & Hợp đồng',
+    label: 'Giao dịch',
     ids: ['marketplace', 'listings', 'offers', 'chat', 'contracts', 'disputes'],
   },
   {
@@ -190,7 +190,6 @@ export function WebLayout() {
             </span>
             <div>
               <strong>Ruộng Lúa Việt</strong>
-              <small>Gắn mùa vụ · Nối giao thương</small>
             </div>
           </Link>
           <nav className="workspace-top-nav" aria-label="Điều hướng chính">
@@ -277,7 +276,6 @@ export function WebLayout() {
         )}
         <aside id="workspace-menu" className={menuOpen ? 'workspace-menu open' : 'workspace-menu'}>
           <nav aria-label="Khu vực làm việc">
-            <h2>Khu vực làm việc</h2>
             {sidebarGroups.map((group) => {
               const groupModules = modules.filter((m) =>
                 (group.ids as readonly string[]).includes(m.id),
@@ -319,7 +317,14 @@ export function WebLayout() {
           </nav>
         </aside>
         <main id="main-content" className="workspace-content" tabIndex={-1}>
-          <Outlet />
+          <div
+            key={pathname}
+            className={
+              isFullFrameChat ? 'page-transition page-transition--chat' : 'page-transition'
+            }
+          >
+            <Outlet />
+          </div>
         </main>
       </div>
       <nav className="workspace-mobile-nav" aria-label="Điều hướng điện thoại">

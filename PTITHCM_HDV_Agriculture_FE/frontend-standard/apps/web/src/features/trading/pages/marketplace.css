@@ -127,11 +127,18 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.gps-btn:hover {
-  background: #dce6dd;
+@media (hover: hover) and (pointer: fine) {
+  .gps-btn:hover {
+    background: #dce6dd;
+  }
 }
 
 .gps-btn.active {
@@ -200,22 +207,51 @@
 
 .listing-card {
   background: #ffffff;
-  border: 1px solid #dce6dd;
-  border-radius: 18px;
-  padding: 20px;
+  border: 1px solid var(--v5-border, #dce4da);
+  border-radius: 16px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+  gap: 14px;
+  box-shadow: var(--v5-shadow-card);
+  animation: item-enter 240ms var(--ease-out) both;
   transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease;
+    transform 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    border-color 180ms var(--ease-out);
+}
+.listings-grid .listing-card:nth-child(1) {
+  animation-delay: 0ms;
+}
+.listings-grid .listing-card:nth-child(2) {
+  animation-delay: 35ms;
+}
+.listings-grid .listing-card:nth-child(3) {
+  animation-delay: 65ms;
+}
+.listings-grid .listing-card:nth-child(4) {
+  animation-delay: 90ms;
+}
+.listings-grid .listing-card:nth-child(5) {
+  animation-delay: 115ms;
+}
+.listings-grid .listing-card:nth-child(6) {
+  animation-delay: 135ms;
+}
+.listing-card:active {
+  transform: scale(0.99);
 }
 
-.listing-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(22, 71, 53, 0.08);
-  border-color: #b9cbbd;
+@media (hover: hover) and (pointer: fine) {
+  .listing-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--v5-shadow-popover);
+    border-color: var(--v5-input-border, #bdcbc0);
+  }
+  .listing-card:hover .card-produce-img,
+  .listing-card:hover .feed-illustration img {
+    transform: scale(1.04);
+  }
 }
 
 .card-top {
@@ -294,6 +330,10 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 320ms var(--ease-out);
+}
+.feed-illustration img {
+  transition: transform 320ms var(--ease-out);
 }
 
 .card-photo-count {
@@ -339,8 +379,8 @@
 /* Specs Grid */
 .card-specs-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .spec-item {
@@ -389,7 +429,12 @@
   text-decoration: none;
   border: none;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
 .card-btn.primary {
@@ -397,8 +442,10 @@
   color: #ffffff;
 }
 
-.card-btn.primary:hover:not(:disabled) {
-  background-color: #164735;
+@media (hover: hover) and (pointer: fine) {
+  .card-btn.primary:hover:not(:disabled) {
+    background-color: #164735;
+  }
 }
 
 .card-btn.secondary {
@@ -407,8 +454,10 @@
   border: 1px solid #b9cbbd;
 }
 
-.card-btn.secondary:hover {
-  background-color: #dce6dd;
+@media (hover: hover) and (pointer: fine) {
+  .card-btn.secondary:hover {
+    background-color: #dce6dd;
+  }
 }
 
 .card-btn:disabled {
@@ -499,9 +548,11 @@
   transition: background-color 0.15s;
 }
 
-.reset-filters-btn:hover,
-.retry-btn:hover {
-  background-color: #164735;
+@media (hover: hover) and (pointer: fine) {
+  .reset-filters-btn:hover,
+  .retry-btn:hover {
+    background-color: #164735;
+  }
 }
 
 /* ─── Pagination Bar ─────────────────────────────────────────────── */
@@ -524,12 +575,19 @@
   border: 1px solid #b9cbbd;
   color: #164735;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.page-nav-btn:hover:not(:disabled) {
-  background-color: #edf5ed;
-  border-color: #246b45;
+@media (hover: hover) and (pointer: fine) {
+  .page-nav-btn:hover:not(:disabled) {
+    background-color: #edf5ed;
+    border-color: #246b45;
+  }
 }
 
 .page-nav-btn:disabled {
@@ -695,7 +753,12 @@
   text-decoration: none;
   border: none;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
 .modal-btn.primary {
@@ -703,8 +766,10 @@
   color: #ffffff;
 }
 
-.modal-btn.primary:hover:not(:disabled) {
-  background-color: #164735;
+@media (hover: hover) and (pointer: fine) {
+  .modal-btn.primary:hover:not(:disabled) {
+    background-color: #164735;
+  }
 }
 
 .modal-btn.secondary {
@@ -713,8 +778,10 @@
   border: 1px solid #b9cbbd;
 }
 
-.modal-btn.secondary:hover {
-  background-color: #dce6dd;
+@media (hover: hover) and (pointer: fine) {
+  .modal-btn.secondary:hover {
+    background-color: #dce6dd;
+  }
 }
 
 /* Success View in Modal */
@@ -861,8 +928,10 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.seed-chip-btn:hover {
-  background: #edf5ed;
+@media (hover: hover) and (pointer: fine) {
+  .seed-chip-btn:hover {
+    background: #edf5ed;
+  }
 }
 .seed-chip-btn.active {
   background: #164735;
@@ -898,7 +967,9 @@
   font-weight: 600;
   cursor: pointer;
 }
-.quick-offer-chip:hover {
-  background: #edf5ed;
-  border-color: #246b45;
+@media (hover: hover) and (pointer: fine) {
+  .quick-offer-chip:hover {
+    background: #edf5ed;
+    border-color: #246b45;
+  }
 }

@@ -41,8 +41,10 @@
   text-decoration: none;
 }
 
-.breadcrumb-nav a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .breadcrumb-nav a:hover {
+    text-decoration: underline;
+  }
 }
 
 /* ─── Common Buttons & Badges ────────────────────────────────────── */
@@ -61,11 +63,18 @@
   justify-content: center;
   gap: 8px;
   text-decoration: none;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.primary-button:hover:not(:disabled) {
-  background-color: #164735;
+@media (hover: hover) and (pointer: fine) {
+  .primary-button:hover:not(:disabled) {
+    background-color: #164735;
+  }
 }
 
 .primary-button:disabled {
@@ -87,11 +96,18 @@
   justify-content: center;
   gap: 8px;
   text-decoration: none;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.secondary-button:hover {
-  background-color: #dce6dd;
+@media (hover: hover) and (pointer: fine) {
+  .secondary-button:hover {
+    background-color: #dce6dd;
+  }
 }
 
 /* Status Badges */
@@ -212,12 +228,19 @@
   cursor: pointer;
   border-radius: 8px;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.status-tab:hover {
-  background-color: #edf5ed;
-  color: #164735;
+@media (hover: hover) and (pointer: fine) {
+  .status-tab:hover {
+    background-color: #edf5ed;
+    color: #164735;
+  }
 }
 
 .status-tab.active {
@@ -258,8 +281,10 @@
   vertical-align: middle;
 }
 
-.listings-table tr:hover td {
-  background-color: #fcfdfb;
+@media (hover: hover) and (pointer: fine) {
+  .listings-table tr:hover td {
+    background-color: #fcfdfb;
+  }
 }
 
 .table-produce-cell {
@@ -316,7 +341,12 @@
   line-height: 1;
   text-decoration: none;
   box-sizing: border-box;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
 .table-btn:disabled {
@@ -330,8 +360,10 @@
   border: 1px solid #b9cbbd;
 }
 
-.table-btn.view:hover {
-  background-color: #dce6dd;
+@media (hover: hover) and (pointer: fine) {
+  .table-btn.view:hover {
+    background-color: #dce6dd;
+  }
 }
 
 .table-btn.offers {
@@ -339,8 +371,10 @@
   color: #ffffff;
 }
 
-.table-btn.offers:hover {
-  background-color: #164735;
+@media (hover: hover) and (pointer: fine) {
+  .table-btn.offers:hover {
+    background-color: #164735;
+  }
 }
 
 /* ─── Create Listing Page & Form ─────────────────────────────────── */
@@ -389,12 +423,19 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.sample-plot-btn:hover {
-  border-color: #246b45;
-  background-color: #edf5ed;
+@media (hover: hover) and (pointer: fine) {
+  .sample-plot-btn:hover {
+    border-color: #246b45;
+    background-color: #edf5ed;
+  }
 }
 
 .sample-plot-btn.selected {
@@ -622,12 +663,19 @@ select.form-input {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.photo-remove-btn:hover {
-  background: #a83939;
-  transform: scale(1.08);
+@media (hover: hover) and (pointer: fine) {
+  .photo-remove-btn:hover {
+    background: #a83939;
+    transform: scale(1.08);
+  }
 }
 
 .photo-actions-row {
@@ -715,7 +763,12 @@ select.form-input {
   background: #edf5ed;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
 .gallery-thumb-btn.active {
@@ -1038,9 +1091,11 @@ select.form-input {
     border-color 0.15s;
 }
 
-.offer-card:hover {
-  transform: translateY(-2px);
-  border-color: #b9cbbd;
+@media (hover: hover) and (pointer: fine) {
+  .offer-card:hover {
+    transform: translateY(-2px);
+    border-color: #b9cbbd;
+  }
 }
 
 .offer-card.accepted {
@@ -1122,8 +1177,10 @@ select.form-input {
   text-decoration: none;
 }
 
-.meta-link:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .meta-link:hover {
+    text-decoration: underline;
+  }
 }
 
 /* Offer Accepted Banner */
@@ -1160,7 +1217,12 @@ select.form-input {
   text-decoration: none;
   border: none;
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
 .offer-btn.primary {
@@ -1168,8 +1230,10 @@ select.form-input {
   color: #ffffff;
 }
 
-.offer-btn.primary:hover:not(:disabled) {
-  background-color: #164735;
+@media (hover: hover) and (pointer: fine) {
+  .offer-btn.primary:hover:not(:disabled) {
+    background-color: #164735;
+  }
 }
 
 .offer-btn.chat-btn {
@@ -1178,8 +1242,10 @@ select.form-input {
   box-shadow: 0 2px 6px rgba(22, 71, 53, 0.25);
 }
 
-.offer-btn.chat-btn:hover {
-  background-color: #0e3023;
+@media (hover: hover) and (pointer: fine) {
+  .offer-btn.chat-btn:hover {
+    background-color: #0e3023;
+  }
 }
 
 .offer-btn.secondary {
@@ -1188,8 +1254,10 @@ select.form-input {
   border: 1px solid #b9cbbd;
 }
 
-.offer-btn.secondary:hover {
-  background-color: #dce6dd;
+@media (hover: hover) and (pointer: fine) {
+  .offer-btn.secondary:hover {
+    background-color: #dce6dd;
+  }
 }
 
 .offer-waiting-text {
@@ -1294,8 +1362,10 @@ select.form-input {
   border: 1px solid #f3c8c8;
 }
 
-.offer-btn.reject-btn:hover:not(:disabled) {
-  background-color: #fae4e4;
+@media (hover: hover) and (pointer: fine) {
+  .offer-btn.reject-btn:hover:not(:disabled) {
+    background-color: #fae4e4;
+  }
 }
 
 .offer-btn.cancel-btn {
@@ -1304,9 +1374,11 @@ select.form-input {
   border: 1px solid #dce6dd;
 }
 
-.offer-btn.cancel-btn:hover:not(:disabled) {
-  background-color: #e5ebe5;
-  color: #182820;
+@media (hover: hover) and (pointer: fine) {
+  .offer-btn.cancel-btn:hover:not(:disabled) {
+    background-color: #e5ebe5;
+    color: #182820;
+  }
 }
 
 .offer-btn.reoffer-btn {
@@ -1467,8 +1539,10 @@ select.form-input {
   cursor: pointer;
 }
 
-.table-btn.edit:hover {
-  background: #dceadf;
+@media (hover: hover) and (pointer: fine) {
+  .table-btn.edit:hover {
+    background: #dceadf;
+  }
 }
 
 .table-btn.delete {
@@ -1478,8 +1552,10 @@ select.form-input {
   cursor: pointer;
 }
 
-.table-btn.delete:hover {
-  background: #f9e1e1;
+@media (hover: hover) and (pointer: fine) {
+  .table-btn.delete:hover {
+    background: #f9e1e1;
+  }
 }
 
 .status-pill.status-cancelled {
@@ -1588,8 +1664,10 @@ select.form-input {
   cursor: pointer;
 }
 
-.danger-button:hover:not(:disabled) {
-  background: #962626;
+@media (hover: hover) and (pointer: fine) {
+  .danger-button:hover:not(:disabled) {
+    background: #962626;
+  }
 }
 
 .danger-button:disabled {
@@ -1625,4 +1703,61 @@ select.form-input {
   font-size: 14px;
   font-style: italic;
   color: #607267;
+}
+
+/* Tactile modal entrance */
+@keyframes modal-card-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-content,
+.quick-offer-modal {
+  overscroll-behavior: contain;
+  transform-origin: center;
+  animation: modal-card-enter 200ms var(--ease-out);
+}
+
+/* Shrinking-gap stagger on offers & hover micro-lift */
+.offers-list .offer-card {
+  animation: item-enter 220ms var(--ease-out) both;
+}
+.offers-list .offer-card:nth-child(1) {
+  animation-delay: 0ms;
+}
+.offers-list .offer-card:nth-child(2) {
+  animation-delay: 35ms;
+}
+.offers-list .offer-card:nth-child(3) {
+  animation-delay: 65ms;
+}
+.offers-list .offer-card:nth-child(4) {
+  animation-delay: 90ms;
+}
+.offers-list .offer-card:nth-child(5) {
+  animation-delay: 115ms;
+}
+
+.metric-card {
+  transition:
+    transform 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out),
+    border-color 180ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .offer-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--v5-shadow-popover);
+  }
+  .metric-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--v5-shadow-popover);
+  }
 }

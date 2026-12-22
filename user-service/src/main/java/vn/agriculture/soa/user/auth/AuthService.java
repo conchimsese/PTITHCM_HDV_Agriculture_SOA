@@ -34,6 +34,7 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final OtpMailer mail;
     private final OtpSmsSender sms;
+    private final GoogleIdTokenVerifier googleVerifier;
     private final JwtTokens jwt;
     private final Clock clock;
     private final String otpSecret;
@@ -51,11 +52,12 @@ public class AuthService {
         T require() { if (error != null) { throw error; } return value; }
     }
     public AuthService(JdbcTemplate jdbc, PlatformTransactionManager manager, PasswordEncoder passwords,
-                       OtpMailer mail, OtpSmsSender sms, JwtTokens jwt, Clock clock, AuthProperties settings,
+                       OtpMailer mail, OtpSmsSender sms, GoogleIdTokenVerifier googleVerifier, JwtTokens jwt,
+                       Clock clock, AuthProperties settings,
                        vn.agriculture.soa.user.profile.ProfileRepository profiles,
                        vn.agriculture.soa.user.outbox.ProfileOutboxWriter profileOutbox) {
         this.jdbc=jdbc; this.tx=new TransactionTemplate(manager); this.passwords=passwords;
-        this.mail=mail; this.sms=sms; this.jwt=jwt; this.clock=clock; this.otpSecret=settings.otpHmacSecret();
+        this.mail=mail; this.sms=sms; this.googleVerifier=googleVerifier; this.jwt=jwt; this.clock=clock; this.otpSecret=settings.otpHmacSecret();
         this.profiles=profiles; this.profileOutbox=profileOutbox;
         if (otpSecret == null || otpSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("OTP_HMAC_SECRET must contain at least 32 bytes");
@@ -309,6 +311,86 @@ public class AuthService {
             return Outcome.ok(tokens(a));
         });
         return result.require();
+    }
+    public TokenPair authenticateWithGoogle(GoogleAuth request) {
+        GoogleIdTokenVerifier.GoogleIdentity identity = googleVerifier.verify(request.credential());
+        try {
+            return tx.execute(status -> {
+                Account a = jdbc.query("SELECT * FROM accounts WHERE google_sub=? FOR UPDATE",
+                        AuthService::account, identity.subject()).stream().findFirst().orElse(null);
+                if (a == null) {
+                    a = jdbc.query("SELECT * FROM accounts WHERE email=? FOR UPDATE",
+                            AuthService::account, identity.email()).stream().findFirst().orElse(null);
+                }
+                Instant now = clock.instant();
+                if (a != null) {
+                    if (a.role() == AccountRole.ADMIN) {
+                        throw new ApiException(HttpStatus.FORBIDDEN, "GOOGLE_ADMIN_NOT_ALLOWED",
+                                "Admin accounts cannot use Google authentication");
+                    }
+                    if ("LOCKED".equals(a.status()) || "INACTIVE".equals(a.status())) {
+                        throw inactive();
+                    }
+                    if ("UNVERIFIED".equals(a.status())) {
+                        jdbc.update("""
+                                UPDATE accounts
+                                SET status='ACTIVE', email_verified_at=?, google_sub=COALESCE(google_sub, ?),
+                                    updated_at=?, account_version=account_version+1
+                                WHERE account_id=?
+                                """, Timestamp.from(now), identity.subject(), Timestamp.from(now), a.id());
+                        var account = profiles.account(a.id(), false).orElseThrow();
+                        var details = profiles.details(account).orElseThrow();
+                        long version = profiles.touchAccount(a.id(), true, now);
+                        profileOutbox.append(a.id(), a.role(), version,
+                                vn.agriculture.soa.user.profile.ProfileDtos.snapshot(details, account.createdAt()), now, a.id());
+                    } else {
+                        jdbc.update("UPDATE accounts SET google_sub=?, updated_at=? WHERE account_id=? AND google_sub IS NULL",
+                                identity.subject(), Timestamp.from(now), a.id());
+                    }
+                    return tokens(a);
+                }
+                if (request.role() == AccountRole.ADMIN) {
+                    throw invalid("Public registration supports FARMER and TRADER only");
+                }
+                if (request.role() == null) {
+                    throw new ApiException(HttpStatus.CONFLICT, "GOOGLE_ROLE_REQUIRED",
+                            "Select FARMER or TRADER role to complete Google sign up");
+                }
+                String username = identity.email();
+                if (username.length() > 100) {
+                    username = "g_" + hash(identity.subject()).substring(0, 24);
+                }
+                String displayName = identity.name() == null || identity.name().isBlank()
+                        ? identity.email().substring(0, Math.max(1, identity.email().indexOf('@')))
+                        : identity.name().trim();
+                if (displayName.length() > 150) {
+                    displayName = displayName.substring(0, 150);
+                }
+                UUID id = UUID.randomUUID();
+                String randomHash = passwords.encode(UUID.randomUUID() + ":" + UUID.randomUUID());
+                jdbc.update("""
+                        INSERT INTO accounts(account_id,username,email,phone,google_sub,password_hash,role,status,
+                                             email_verified_at,reputation_score,account_version,created_at,updated_at)
+                        VALUES (?,?,?,?,?,?,?,'ACTIVE',?,10,1,?,?)
+                        """, id, username, identity.email(), null, identity.subject(), randomHash,
+                        request.role().name(), Timestamp.from(now), Timestamp.from(now), Timestamp.from(now));
+                if (request.role() == AccountRole.FARMER) {
+                    jdbc.update("INSERT INTO farmer_profiles(farmer_id,full_name) VALUES (?,?)", id, displayName);
+                } else {
+                    jdbc.update("INSERT INTO trader_profiles(trader_id,business_name) VALUES (?,?)", id, displayName);
+                }
+                var account = profiles.account(id, false).orElseThrow();
+                var details = profiles.details(account).orElseThrow();
+                long version = profiles.touchAccount(id, true, now);
+                profileOutbox.append(id, request.role(), version,
+                        vn.agriculture.soa.user.profile.ProfileDtos.snapshot(details, account.createdAt()), now, id);
+                Account created = new Account(id, username, identity.email(), null, randomHash, request.role(), "ACTIVE", now);
+                return tokens(created);
+            });
+        } catch (DataIntegrityViolationException ex) {
+            throw new ApiException(HttpStatus.CONFLICT, "ACCOUNT_ALREADY_EXISTS",
+                    "Account with this Google identity or email already exists");
+        }
     }
     private TokenPair tokens(Account a) {
         String refresh=refresh(); Instant now=clock.instant();

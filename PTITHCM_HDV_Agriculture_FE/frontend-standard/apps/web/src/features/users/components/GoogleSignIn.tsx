@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TokenPair } from '@agri/contracts';
 import { tokenPairSchema } from '@agri/contracts';
+import { ApiError } from '@agri/api-client';
 import { http } from '../../../shared/api/runtime';
 import { env } from '../../../shared/config/env';
+import { UiIcon } from '../../../shared/ui/UiIcon';
 
 type GoogleIdentity = {
   initialize: (options: {
@@ -16,6 +18,7 @@ declare global {
     google?: { accounts: { id: GoogleIdentity } };
   }
 }
+
 let sdkPromise: Promise<GoogleIdentity> | undefined;
 function loadGoogle() {
   if (window.google) return Promise.resolve(window.google.accounts.id);
@@ -42,64 +45,159 @@ function loadGoogle() {
 export function GoogleSignIn({
   onSuccess,
   disabled,
+  mode = 'login',
+  role,
+  active = true,
 }: {
   onSuccess: (tokens: TokenPair) => void;
   disabled: boolean;
+  mode?: 'login' | 'register';
+  role?: 'FARMER' | 'TRADER';
+  active?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onSuccess);
+  const modeRef = useRef(mode);
+  const roleRef = useRef(role);
+  const activeRef = useRef(true);
+  const [prevActive, setPrevActive] = useState(active);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingCredential, setPendingCredential] = useState<string | null>(null);
   const configured = Boolean(env.googleClientId && env.googleLoginPath);
+
+  if (prevActive !== active) {
+    setPrevActive(active);
+    if (!active) {
+      setPendingCredential(null);
+      setError('');
+    }
+  }
+
   useEffect(() => {
     callback.current = onSuccess;
   }, [onSuccess]);
   useEffect(() => {
-    if (!configured) return;
-    let active = true;
+    modeRef.current = mode;
+  }, [mode]);
+  useEffect(() => {
+    roleRef.current = role;
+  }, [role]);
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+    };
+  }, []);
+
+  const submitCredential = useCallback(
+    async (credential: string, chosenRole?: 'FARMER' | 'TRADER') => {
+      setBusy(true);
+      setError('');
+      try {
+        const tokens = await http.request(env.googleLoginPath, {
+          method: 'POST',
+          auth: false,
+          body: { credential, ...(chosenRole ? { role: chosenRole } : {}) },
+          schema: tokenPairSchema,
+        });
+        if (!activeRef.current) return;
+        setPendingCredential(null);
+        callback.current(tokens);
+      } catch (reason: unknown) {
+        if (!activeRef.current) return;
+        if (reason instanceof ApiError && reason.code === 'GOOGLE_ROLE_REQUIRED') {
+          setPendingCredential(credential);
+          return;
+        }
+        setError(reason instanceof Error ? reason.message : 'Xác thực Google thất bại.');
+      } finally {
+        if (activeRef.current) setBusy(false);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!configured || !active) return;
+    let mounted = true;
     void loadGoogle()
       .then((google) => {
-        if (!active || !container.current) return;
+        if (!mounted || !container.current) return;
+        container.current.innerHTML = '';
         google.initialize({
           client_id: env.googleClientId,
           callback: (response) => {
-            if (!active) return;
-            setBusy(true);
-            setError('');
-            void http
-              .request(env.googleLoginPath, {
-                method: 'POST',
-                auth: false,
-                body: { credential: response.credential },
-                schema: tokenPairSchema,
-              })
-              .then((tokens) => {
-                if (active) callback.current(tokens);
-              })
-              .catch((reason: unknown) => {
-                if (active)
-                  setError(reason instanceof Error ? reason.message : 'Đăng nhập Google thất bại.');
-              })
-              .finally(() => {
-                if (active) setBusy(false);
-              });
+            if (!mounted) return;
+            const initialRole = modeRef.current === 'register' ? roleRef.current : undefined;
+            void submitCredential(response.credential, initialRole);
           },
         });
         google.renderButton(container.current, {
           theme: 'outline',
           size: 'large',
-          text: 'signin_with',
+          shape: 'pill',
+          text: mode === 'register' ? 'signup_with' : 'signin_with',
           locale: 'vi',
           width: 320,
         });
       })
       .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : 'Không tải được Google.');
+        if (mounted) setError(reason instanceof Error ? reason.message : 'Không tải được Google.');
       });
     return () => {
-      active = false;
+      mounted = false;
     };
-  }, [configured]);
+  }, [configured, active, mode, submitCredential]);
+
+  const fallbackLabel = mode === 'register' ? 'Đăng ký bằng Google' : 'Đăng nhập bằng Google';
+
+  if (pendingCredential) {
+    return (
+      <div className="google-role-prompt" role="region" aria-label="Chọn vai trò đăng ký Google">
+        <p className="google-role-title">Chọn vai trò để hoàn tất đăng ký</p>
+        <div className="google-role-actions">
+          <button
+            type="button"
+            className="google-role-btn"
+            disabled={disabled || busy}
+            onClick={() => void submitCredential(pendingCredential, 'FARMER')}
+          >
+            <UiIcon name="farmer" size={16} /> Nhà nông
+          </button>
+          <button
+            type="button"
+            className="google-role-btn"
+            disabled={disabled || busy}
+            onClick={() => void submitCredential(pendingCredential, 'TRADER')}
+          >
+            <UiIcon name="trader" size={16} /> Thương lái
+          </button>
+        </div>
+        <button
+          type="button"
+          className="text-button"
+          disabled={busy}
+          onClick={() => {
+            setPendingCredential(null);
+            setError('');
+          }}
+        >
+          Hủy
+        </button>
+        {busy && (
+          <p role="status" className="field-hint">
+            Đang tạo tài khoản…
+          </p>
+        )}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="google-section">
@@ -112,14 +210,14 @@ export function GoogleSignIn({
           disabled={disabled}
           onClick={() =>
             setError(
-              'Đăng nhập Google chưa được kích hoạt. Vui lòng dùng số điện thoại hoặc email.',
+              'Chưa cấu hình VITE_GOOGLE_CLIENT_ID / GOOGLE_CLIENT_ID. Thêm Client ID từ Google Cloud Console để kích hoạt.',
             )
           }
         >
           <span className="google-g" aria-hidden="true">
             G
           </span>
-          Đăng nhập bằng Google
+          {fallbackLabel}
         </button>
       )}
       {busy && (

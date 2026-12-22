@@ -74,17 +74,18 @@ function DemoFarmingPage({ page }: { page: 'plots' | 'journal' | 'costs' }) {
   }
   return (
     <div className="farm-page">
-      <p className="farm-kicker">CANH TÁC · DỮ LIỆU MẪU</p>
       <div className="farm-heading">
         <div>
-          <h1>
-            {page === 'plots'
-              ? 'Ruộng và mùa vụ'
-              : page === 'journal'
-                ? 'Nhật ký canh tác'
-                : 'Chi phí canh tác'}
-          </h1>
-          <p>Theo dõi công việc theo từng ruộng và mùa vụ của bạn.</p>
+          <div className="farm-title-row">
+            <h1>
+              {page === 'plots'
+                ? 'Ruộng và mùa vụ'
+                : page === 'journal'
+                  ? 'Nhật ký canh tác'
+                  : 'Chi phí canh tác'}
+            </h1>
+            <span className="dash-mode-badge">Mẫu</span>
+          </div>
         </div>
         <button className="farm-primary" onClick={() => setFormOpen(!formOpen)}>
           {formOpen

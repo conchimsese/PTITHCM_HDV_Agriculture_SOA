@@ -65,28 +65,22 @@ export function MarketplacePage() {
     <div className="marketplace-page">
       {/* Page Header */}
       <div className="page-header">
-        <div>
-          <h1>Bảng tin bán lúa</h1>
-          <p className="page-subtitle">
-            Khám phá các sản phẩm lúa chất lượng cao từ nông dân, sắp xếp theo khoảng cách GPS gần
-            nhất
-          </p>
-        </div>
+        <h1>Bảng tin bán lúa</h1>
         <div className="header-stats">
           <span className="stats-pill">
-            <strong>{totalElements}</strong> bài đăng có sẵn
+            <strong>{totalElements}</strong> bài đăng
           </span>
         </div>
       </div>
 
       {/* Filter and GPS Control Bar */}
       <details open className="marketplace-filters-panel">
-        <summary>Bộ lọc giống lúa &amp; vị trí GPS</summary>
+        <summary>Bộ lọc</summary>
         <div className="filters-row">
           {/* Seed Type Keyword Search */}
           <div className="filter-group search-group">
             <label htmlFor="search-seed" className="filter-label">
-              Tìm theo giống lúa
+              Giống lúa
             </label>
             <div className="search-input-wrapper">
               <span className="search-icon" aria-hidden="true">
@@ -96,7 +90,7 @@ export function MarketplacePage() {
                 id="search-seed"
                 type="text"
                 className="filter-input"
-                placeholder="Ví dụ: ST25, OM18, Đài Thơm 8, Jasmine…"
+                placeholder="ST25, OM18, Đài Thơm 8…"
                 value={seedTypeFilter}
                 onChange={handleSearchChange}
               />
@@ -127,9 +121,9 @@ export function MarketplacePage() {
               value={statusFilter}
               onChange={handleStatusChange}
             >
-              <option value="OPEN">Đang mở nhận báo giá</option>
-              <option value="">Tất cả trạng thái</option>
-              <option value="LOCKED">Đã đặt cọc</option>
+              <option value="OPEN">Đang mở</option>
+              <option value="">Tất cả</option>
+              <option value="LOCKED">Đã cọc</option>
               <option value="SOLD">Đã bán</option>
             </select>
           </div>
@@ -137,7 +131,7 @@ export function MarketplacePage() {
           {/* Location / GPS Proximity Controls */}
           <div className="filter-group gps-group">
             <label htmlFor="preset-location" className="filter-label">
-              Vị trí sắp xếp (GPS)
+              Vị trí
             </label>
             <div className="gps-controls">
               <button
@@ -145,9 +139,9 @@ export function MarketplacePage() {
                 className={`gps-btn ${coords && locationName?.includes('hiện tại') ? 'active' : ''}`}
                 onClick={requestLocation}
                 disabled={geoLoading}
-                title="Sử dụng tọa độ GPS của thiết bị để tìm lúa gần bạn nhất"
+                title="Dùng GPS thiết bị"
               >
-                <UiIcon name="pin" size={16} /> {geoLoading ? 'Đang định vị…' : 'Vị trí của tôi'}
+                <UiIcon name="pin" size={16} /> {geoLoading ? 'Đang tìm…' : 'Vị trí tôi'}
               </button>
 
               <select
@@ -156,7 +150,7 @@ export function MarketplacePage() {
                 value={locationName && !locationName.includes('hiện tại') ? locationName : ''}
                 onChange={handlePresetSelect}
               >
-                <option value="">Chọn khu vực mẫu…</option>
+                <option value="">Khu vực…</option>
                 {LOCATION_PRESETS.map((p) => (
                   <option key={p.name} value={p.name}>
                     {p.name}
@@ -182,7 +176,7 @@ export function MarketplacePage() {
                   setPage(0);
                 }}
               >
-                {seed || 'Tất cả giống'}
+                {seed || 'Tất cả'}
               </button>
             );
           })}
@@ -195,13 +189,10 @@ export function MarketplacePage() {
               <UiIcon name="compass" size={18} />
             </span>
             <span>
-              Đang ưu tiên sản phẩm gần:{' '}
-              <strong>
-                {locationName} ({coords.latitude.toFixed(3)}, {coords.longitude.toFixed(3)})
-              </strong>
+              Gần: <strong>{locationName}</strong>
             </span>
             <button type="button" className="banner-clear-btn" onClick={clearLocation}>
-              Hủy sắp xếp khoảng cách
+              Bỏ vị trí
             </button>
           </div>
         )}

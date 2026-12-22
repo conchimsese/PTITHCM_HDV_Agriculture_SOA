@@ -22,6 +22,11 @@ const localizedErrors: Record<string, string> = {
   OTP_INVALID_OR_EXPIRED: 'Mã xác minh không đúng hoặc đã hết hạn.',
   SMS_DELIVERY_UNAVAILABLE: 'Không gửi được tin nhắn SMS xác minh. Vui lòng thử lại sau.',
   EMAIL_DELIVERY_UNAVAILABLE: 'Không gửi được email xác minh. Vui lòng thử lại sau.',
+  GOOGLE_AUTH_DISABLED: 'Google Sign-In chưa được kích hoạt trên máy chủ (thiếu GOOGLE_CLIENT_ID).',
+  GOOGLE_TOKEN_INVALID: 'Phiên xác thực Google không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
+  GOOGLE_ROLE_REQUIRED:
+    'Vui lòng chọn vai trò Nhà nông hoặc Thương lái để hoàn tất đăng ký Google.',
+  GOOGLE_ADMIN_NOT_ALLOWED: 'Tài khoản quản trị không hỗ trợ đăng nhập bằng Google.',
   SNAPSHOT_INCOMPLETE:
     'Mùa vụ chưa có đủ dữ liệu để đăng bán. Hãy kiểm tra giống lúa, sản lượng và vị trí ruộng.',
   LISTING_HAS_ACCEPTED_OFFER:

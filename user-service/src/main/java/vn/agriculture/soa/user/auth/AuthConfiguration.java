@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @Configuration
 @ConditionalOnProperty(name="user.auth.enabled", havingValue="true", matchIfMissing=true)
-@EnableConfigurationProperties({AuthProperties.class, SmsProperties.class})
+@EnableConfigurationProperties({AuthProperties.class, SmsProperties.class, GoogleAuthProperties.class})
 @EnableScheduling
 public class AuthConfiguration {
     @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
@@ -32,6 +32,10 @@ public class AuthConfiguration {
     @Bean @ConditionalOnMissingBean(OtpSmsSender.class)
     OtpSmsSender otpSmsSender(SmsProperties smsProperties, ObjectMapper objectMapper, JavaMailSender sender, AuthProperties properties) {
         return new EsmsOtpSmsSender(smsProperties, objectMapper, sender, properties.mailFrom());
+    }
+    @Bean @ConditionalOnMissingBean(GoogleIdTokenVerifier.class)
+    GoogleIdTokenVerifier googleIdTokenVerifier(GoogleAuthProperties properties) {
+        return new GoogleIdTokenVerifier.JwksGoogleIdTokenVerifier(properties);
     }
     @Bean org.springframework.security.oauth2.jwt.JwtDecoder jwtDecoder(JwtTokens tokens) { return tokens.decoder(); }
 }

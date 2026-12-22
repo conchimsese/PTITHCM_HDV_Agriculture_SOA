@@ -16,86 +16,44 @@ export function VerifyEmailPage() {
   const [contact, setContact] = useState('');
   const [otp, setOtp] = useState('');
   const [cooldown, setCooldown] = useState(0);
+  const [contactError, setContactError] = useState('');
   const trimmedContact = contact.trim();
   const validContact = isPhone(trimmedContact) || isEmail(trimmedContact);
+  const contactChannel: 'SMS' | 'EMAIL' = isPhone(trimmedContact) ? 'SMS' : 'EMAIL';
   const destination = normalizeDestination(contact);
 
   const verify = useMutation({
     mutationFn: () => authApi.verifyOtp(destination, otp),
   });
   const resend = useMutation({
-    mutationFn: () => authApi.resendOtp(destination, isPhone(trimmedContact) ? 'SMS' : 'EMAIL'),
+    mutationFn: () => authApi.resendOtp(destination, contactChannel),
     onSuccess: () => setCooldown(60),
   });
   const busy = verify.isPending || resend.isPending;
+  const shouldShowOtp = validContact || verify.isSuccess;
+
   useEffect(() => {
     if (cooldown <= 0) return;
     const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
+
   return (
     <main className="auth-main" style={{ minHeight: '100dvh' }}>
       <section className="auth-card">
-        <div className="card-kicker">RUỘNG LÚA VIỆT</div>
-        <h2>Xác minh tài khoản</h2>
+        <h2 className="auth-heading">Xác minh tài khoản</h2>
         <p className="auth-description">
-          Nhập số điện thoại hoặc email và mã OTP 6 chữ số đã nhận qua SMS / email. Mã có hiệu lực
-          10 phút.
+          Nhập số điện thoại hoặc email đã đăng ký để xác minh mã OTP 6 số.
         </p>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!busy) verify.mutate();
-          }}
-        >
-          <fieldset disabled={busy || verify.isSuccess}>
-            <label className="form-field">
-              Số điện thoại hoặc Email
-              <input
-                type="text"
-                required
-                maxLength={254}
-                placeholder="0912345678 hoặc ban@gmail.com"
-                value={contact}
-                onChange={(event) => {
-                  resend.reset();
-                  setContact(event.target.value);
-                }}
-              />
-            </label>
-            <label className="form-field">
-              Mã OTP
-              <input
-                required
-                pattern="[0-9]{6}"
-                maxLength={6}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={otp}
-                onChange={(event) => setOtp(event.target.value)}
-              />
-            </label>
-            <button className="primary-button">
-              {verify.isPending ? 'Đang xác minh…' : 'Xác minh tài khoản'}
-            </button>
-          </fieldset>
-        </form>
-        <button
-          className="text-button resend-button"
-          disabled={busy || !validContact || cooldown > 0 || verify.isSuccess}
-          onClick={() => resend.mutate()}
-        >
-          {cooldown ? `Gửi lại sau ${cooldown}s` : 'Gửi lại mã OTP'}
-        </button>
-        {(verify.error || resend.error) && (
+        {(contactError || verify.error || resend.error) && (
           <p className="alert alert-error" role="alert">
-            {verify.error?.message || resend.error?.message}
+            {contactError || verify.error?.message || resend.error?.message}
           </p>
         )}
         {resend.isSuccess && (
           <p className="alert alert-success" role="status">
             Nếu thông tin liên hệ hợp lệ, mã OTP mới sẽ được gửi qua{' '}
-            {isPhone(trimmedContact) ? 'SMS' : 'email'}.
+            {contactChannel === 'SMS' ? 'SMS' : 'email'}.
           </p>
         )}
         {verify.isSuccess && (
@@ -103,9 +61,95 @@ export function VerifyEmailPage() {
             Đã xác minh tài khoản. Bạn có thể đăng nhập.
           </p>
         )}
-        <Link className="primary-button button-link" to="/dang-nhap">
-          Về đăng nhập
-        </Link>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (busy || verify.isSuccess) return;
+            if (!validContact) {
+              setContactError(
+                'Vui lòng nhập số điện thoại (ví dụ: 0912345678) hoặc địa chỉ email hợp lệ.',
+              );
+              return;
+            }
+            setContactError('');
+            verify.mutate();
+          }}
+        >
+          <fieldset disabled={busy || verify.isSuccess}>
+            <label className="form-field">
+              SĐT hoặc Email
+              <input
+                name="contact"
+                type="text"
+                required
+                maxLength={254}
+                placeholder="0912345678 hoặc ban@gmail.com"
+                value={contact}
+                onChange={(event) => {
+                  const nextValue = event.target.value;
+                  const nextTrimmed = nextValue.trim();
+                  const nextValid = isPhone(nextTrimmed) || isEmail(nextTrimmed);
+                  setContact(nextValue);
+                  setContactError('');
+                  if (resend.isSuccess || resend.isError) resend.reset();
+                  if (verify.isError) verify.reset();
+                  if (!nextValid) {
+                    setOtp('');
+                    setCooldown(0);
+                  }
+                }}
+              />
+            </label>
+            {shouldShowOtp ? (
+              <div className="verify-otp-section">
+                <p className="verify-channel-hint">
+                  Mã OTP 6 số (hiệu lực 10 phút) — kênh{' '}
+                  <strong>{contactChannel === 'SMS' ? 'SMS' : 'Email'}</strong>.
+                </p>
+                <label className="form-field">
+                  Mã OTP
+                  <input
+                    name="otp"
+                    required
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="Nhập 6 chữ số OTP"
+                    value={otp}
+                    onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  />
+                </label>
+                <button className="primary-button" type="submit">
+                  {verify.isPending ? 'Đang xác minh…' : 'Xác minh'}
+                </button>
+              </div>
+            ) : (
+              <p className="field-hint">
+                Nhập số điện thoại hoặc email hợp lệ để hiện ô nhập mã OTP.
+              </p>
+            )}
+          </fieldset>
+        </form>
+        {shouldShowOtp && (
+          <button
+            type="button"
+            className="text-button resend-button"
+            disabled={busy || !validContact || cooldown > 0 || verify.isSuccess}
+            onClick={() => resend.mutate()}
+          >
+            {cooldown ? `Gửi lại sau ${cooldown}s` : 'Gửi lại mã OTP'}
+          </button>
+        )}
+        {verify.isSuccess ? (
+          <Link className="primary-button button-link" to="/dang-nhap">
+            Đăng nhập ngay
+          </Link>
+        ) : (
+          <p className="auth-switch">
+            <Link to="/dang-nhap">← Về đăng nhập</Link>
+          </p>
+        )}
       </section>
     </main>
   );

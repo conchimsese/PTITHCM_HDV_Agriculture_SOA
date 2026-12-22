@@ -18,6 +18,7 @@ export const PUBLIC_ROUTES: RouteRule[] = [
   { method: 'POST', path: '/api/v1/auth/verify-email' },
   { method: 'POST', path: '/api/v1/auth/resend-verification' },
   { method: 'POST', path: '/api/v1/auth/login' },
+  { method: 'POST', path: '/api/v1/auth/google' },
   { method: 'POST', path: '/api/v1/auth/refresh' },
   { method: 'GET', path: '/ws/chat' },
   { method: 'GET', path: '/health' },

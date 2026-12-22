@@ -41,18 +41,15 @@ function TraderDashboard({ accountId, demo }: { accountId: string; demo: boolean
     <div className="season-dashboard">
       <div className="season-dashboard-main">
         <header>
-          <p className="dash-kicker">THỊ TRƯỜNG LÚA</p>
-          <h1>Tìm nguồn lúa phù hợp</h1>
-          <p>Xem nguồn cung và theo dõi báo giá của bạn.</p>
+          <h1>Tìm nguồn lúa</h1>
         </header>
         <section className="dash-card season-hero">
           <div className="season-hero-grid">
             <div>
               <h2>Bảng tin bán lúa</h2>
-              <p>Xem giống lúa, sản lượng dự kiến và vị trí ruộng trước khi gửi báo giá.</p>
               <div className="season-links">
                 <Link className="season-primary" to="/thi-truong">
-                  Tìm nguồn lúa →
+                  Tìm nguồn lúa
                 </Link>
                 <Link className="season-secondary" to="/bao-gia">
                   Báo giá của tôi
@@ -91,32 +88,19 @@ function TraderDashboard({ accountId, demo }: { accountId: string; demo: boolean
             <small>Nguồn mở hiện tại</small>
             <strong className="kpi-value">{listings.data?.totalElements ?? 0} bài</strong>
             <Link className="kpi-pill" to="/thi-truong">
-              → Khám phá thị trường
+              Khám phá thị trường
             </Link>
           </section>
           <section className="dash-card kpi-card">
             <small>Báo giá đã gửi</small>
             <strong className="kpi-value">{offers.data?.totalElements ?? 0} báo giá</strong>
             <Link className="kpi-pill" to="/bao-gia">
-              → Xem báo giá
+              Xem báo giá
             </Link>
           </section>
         </div>
       </div>
       <aside className="season-dashboard-aside" aria-label="Hoạt động thu mua">
-        <section className="dash-card">
-          <h2>Báo giá của tôi</h2>
-          <p className="tabular-nums">
-            {offers.data
-              ? offers.data.totalElements + ' báo giá đã gửi'
-              : offers.isPending
-                ? 'Đang tải báo giá…'
-                : 'Chưa tải được số báo giá.'}
-          </p>
-          <Link className="kpi-pill" to="/bao-gia">
-            → Xem báo giá
-          </Link>
-        </section>
         <section className="dash-card">
           <h2>Kết nối nhanh</h2>
           <div className="season-related">
@@ -140,9 +124,7 @@ function AdminDashboard({ demo }: { demo: boolean }) {
     <div className="season-dashboard">
       <div className="season-dashboard-main">
         <header>
-          <p className="dash-kicker">QUẢN TRỊ</p>
-          <h1>Tổng quan hệ thống</h1>
-          <p>Theo dõi tài khoản, thông báo và xử lý tranh chấp độc lập.</p>
+          <h1>Quản trị</h1>
         </header>
         {demo ? (
           <section className="dash-card">
@@ -198,7 +180,7 @@ function AccountOverview() {
           </div>
         </div>
       ))}
-      <Link to="/quan-ly-tai-khoan">Mở danh sách tài khoản →</Link>
+      <Link to="/quan-ly-tai-khoan">Mở danh sách tài khoản</Link>
     </section>
   );
 }
@@ -234,9 +216,7 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
     <div className="season-dashboard">
       <div className="season-dashboard-main">
         <header>
-          <p className="dash-kicker">BẢNG TIN MÙA VỤ</p>
-          <h1>Hôm nay ruộng lúa thế nào?</h1>
-          <p>Theo dõi ruộng lúa, nhật ký canh tác, chi phí và bài đăng bán lúa thực tế của bạn.</p>
+          <h1>Tổng quan mùa vụ</h1>
         </header>
 
         <section className="dash-card season-hero">
@@ -272,7 +252,7 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
                   </p>
                   <div className="season-links">
                     <Link className="season-primary" to="/ruong-vu">
-                      Thêm thửa ruộng →
+                      Thêm thửa ruộng
                     </Link>
                   </div>
                 </>
@@ -290,7 +270,7 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
                   </p>
                   <div className="season-links">
                     <Link className="season-primary" to="/ruong-vu">
-                      {season ? 'Quản lý ruộng & mùa vụ →' : 'Tạo mùa vụ mới →'}
+                      {season ? 'Quản lý ruộng & mùa vụ' : 'Tạo mùa vụ mới'}
                     </Link>
                     <Link
                       className="season-secondary"
@@ -320,7 +300,7 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
         </section>
 
         <section className="dash-card">
-          <h2>Hôm nay bà con muốn làm gì?</h2>
+          <h2>Thao tác nhanh</h2>
           <div className="season-actions">
             {farmingActions.map(({ to, label, icon }) => (
               <Link key={to} to={to}>
@@ -333,23 +313,23 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
 
         <div className="kpi-grid">
           <section className="dash-card kpi-card">
-            <small>Đã ghi chi phí mùa vụ</small>
+            <small>Chi phí mùa vụ</small>
             <strong className="kpi-value">
               {report.data ? formatVND(Number(report.data.summary.totalCost || 0)) : '—'}
             </strong>
             <Link className="kpi-pill" to="/chi-phi">
-              Xem sổ chi phí →
+              Xem chi phí
             </Link>
           </section>
           <section className="dash-card kpi-card">
-            <small>Bài đăng đang mở bán</small>
+            <small>Đang mở bán</small>
             <strong className="kpi-value">
               {myListings.data
                 ? `${openListingsCount} / ${myListings.data.totalElements} bài`
                 : '—'}
             </strong>
             <Link className="kpi-pill" to="/bai-dang">
-              Mở bài đăng →
+              Bài đăng
             </Link>
           </section>
         </div>
@@ -386,7 +366,7 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
               </p>
             )}
           </div>
-          <Link to="/nhat-ky">Xem và ghi nhật ký →</Link>
+          <Link to="/nhat-ky">Xem và ghi nhật ký</Link>
         </section>
       </div>
 
@@ -449,7 +429,7 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
               )}
             </div>
           )}
-          <Link to="/ruong-vu">Quản lý danh sách ruộng →</Link>
+          <Link to="/ruong-vu">Quản lý danh sách ruộng</Link>
         </section>
 
         <section className="dash-card">
@@ -466,16 +446,16 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
           )}
           <div className="season-related">
             <Link to="/bai-dang">
-              <UiIcon name="listings" size={16} /> Bài đăng bán lúa →
+              <UiIcon name="listings" size={16} /> Bài đăng bán lúa
             </Link>
             <Link to="/bao-gia">
-              <UiIcon name="offers" size={16} /> Báo giá đã nhận →
+              <UiIcon name="offers" size={16} /> Báo giá đã nhận
             </Link>
             <Link to="/chi-phi">
-              <UiIcon name="costs" size={16} /> Chi phí canh tác →
+              <UiIcon name="costs" size={16} /> Chi phí canh tác
             </Link>
             <Link to="/payments">
-              <UiIcon name="contracts" size={16} /> Hợp đồng &amp; cọc →
+              <UiIcon name="contracts" size={16} /> Hợp đồng &amp; cọc
             </Link>
           </div>
         </section>
@@ -500,9 +480,10 @@ function DemoFarmerDashboard() {
     <div className="season-dashboard">
       <div className="season-dashboard-main">
         <header>
-          <p className="dash-kicker">BẢNG TIN MÙA VỤ · DEMO CỤC BỘ</p>
-          <h1>Hôm nay ruộng lúa thế nào?</h1>
-          <p>Dữ liệu minh họa trên trình duyệt, không đồng bộ máy chủ.</p>
+          <div className="dash-title-row">
+            <h1>Tổng quan mùa vụ</h1>
+            <span className="dash-mode-badge">Demo</span>
+          </div>
         </header>
 
         <section className="dash-card season-hero">
@@ -521,7 +502,7 @@ function DemoFarmerDashboard() {
               )}
               <div className="season-links">
                 <Link className="season-primary" to="/ruong-vu">
-                  Xem mùa vụ →
+                  Xem mùa vụ
                 </Link>
                 <Link className="season-secondary" to="/nhat-ky">
                   Ghi nhật ký
@@ -535,7 +516,7 @@ function DemoFarmerDashboard() {
         </section>
 
         <section className="dash-card">
-          <h2>Hôm nay bà con muốn làm gì?</h2>
+          <h2>Thao tác nhanh</h2>
           <div className="season-actions">
             {farmingActions.map(({ to, label, icon }) => (
               <Link key={to} to={to}>
@@ -548,17 +529,17 @@ function DemoFarmerDashboard() {
 
         <div className="kpi-grid">
           <section className="dash-card kpi-card">
-            <small>Chi phí minh họa đã ghi</small>
+            <small>Chi phí minh họa</small>
             <strong className="kpi-value">{formatVND(totalDemoCost)}</strong>
             <Link className="kpi-pill" to="/chi-phi">
-              Xem chi phí →
+              Xem chi phí
             </Link>
           </section>
           <section className="dash-card kpi-card">
-            <small>Hoạt động nhật ký</small>
+            <small>Nhật ký</small>
             <strong className="kpi-value">{logs.length} mục</strong>
             <Link className="kpi-pill" to="/nhat-ky">
-              Mở nhật ký →
+              Nhật ký
             </Link>
           </section>
         </div>
@@ -579,7 +560,7 @@ function DemoFarmerDashboard() {
               <p>Chưa có công việc được hiển thị cho mùa vụ này.</p>
             )}
           </div>
-          <Link to="/nhat-ky">Xem nhật ký →</Link>
+          <Link to="/nhat-ky">Xem nhật ký</Link>
         </section>
       </div>
 
@@ -603,16 +584,16 @@ function DemoFarmerDashboard() {
             </select>
           </label>
           <p>{plot?.season || 'Chọn ruộng để xem mùa vụ.'}</p>
-          <Link to="/ruong-vu">Xem danh sách ruộng →</Link>
+          <Link to="/ruong-vu">Xem danh sách ruộng</Link>
         </section>
         <section className="dash-card">
           <h2>Công việc liên quan</h2>
           <div className="season-related">
             <Link to="/chi-phi">
-              <UiIcon name="costs" size={16} /> Chi phí canh tác →
+              <UiIcon name="costs" size={16} /> Chi phí canh tác
             </Link>
             <Link to="/bai-dang">
-              <UiIcon name="listings" size={16} /> Bài đăng bán lúa →
+              <UiIcon name="listings" size={16} /> Bài đăng bán lúa
             </Link>
           </div>
         </section>

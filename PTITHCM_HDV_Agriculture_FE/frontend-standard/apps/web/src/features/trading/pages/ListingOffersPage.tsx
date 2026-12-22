@@ -107,7 +107,9 @@ export function ListingOffersPage() {
                 ? 'Đang mở'
                 : listing.status === 'LOCKED'
                   ? 'Đã nhận cọc'
-                  : 'Đã hoàn tất'}
+                  : listing.status === 'CANCELLED'
+                    ? 'Đã hủy'
+                    : 'Đã hoàn tất'}
             </span>
           </div>
         </div>
