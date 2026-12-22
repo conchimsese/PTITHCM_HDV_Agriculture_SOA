@@ -11,6 +11,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
@@ -30,6 +31,71 @@ public class TradingDepositClient {
         this.json = json;
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.serviceKey = serviceKey;
+    }
+
+    public void requireOfferEligibleForContract(String offerId, String farmerId, String traderId) {
+        String offer = uuid(offerId, "offerId");
+        String farmer = uuid(farmerId, "farmerId");
+        String trader = uuid(traderId, "traderId");
+        if (farmer.equals(trader)) {
+            throw new IllegalArgumentException("Farmer and trader must be different accounts.");
+        }
+        if (baseUrl.isBlank() || serviceKey.isBlank()) {
+            throw new TradingUnavailableException("Trading service URL and key are required.");
+        }
+        String path = "/internal/v1/offers/" + offer;
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                    .timeout(Duration.ofSeconds(2))
+                    .header("Accept", "application/json")
+                    .header("X-Service-Key", serviceKey)
+                    .GET().build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 404) {
+                throw new IllegalArgumentException("Offer or listing does not exist.");
+            }
+            if (response.statusCode() == 400) {
+                throw new IllegalArgumentException("Invalid offerId.");
+            }
+            if (response.statusCode() != 200) {
+                throw new TradingUnavailableException("Trading offer verification is unavailable.");
+            }
+            JsonNode root = json.readTree(response.body());
+            JsonNode result = root.hasNonNull("data") ? root.path("data") : root;
+            String respOfferId = requiredText(result, "offerId");
+            String respListingId = requiredText(result, "listingId");
+            String respFarmerId = requiredText(result, "farmerId");
+            String respTraderId = requiredText(result, "traderId");
+            String offerStatus = requiredText(result, "status");
+            String listingStatus = requiredText(result, "listingStatus");
+            JsonNode committedNode = result.path("depositCommitted");
+            if (!offer.equalsIgnoreCase(respOfferId) || respListingId.isBlank()
+                    || !committedNode.isBoolean()) {
+                throw new TradingUnavailableException("Trading returned invalid offer state.");
+            }
+            if (!trader.equalsIgnoreCase(respTraderId)) {
+                throw new OfferParticipantForbiddenException("Offer belongs to another trader.");
+            }
+            if (!farmer.equalsIgnoreCase(respFarmerId)) {
+                throw new IllegalArgumentException("Offer farmer does not match request.");
+            }
+            if (!"ACCEPTED".equals(offerStatus)) {
+                throw new OfferNotAcceptedException("Offer must be ACCEPTED before creating a Contract.");
+            }
+            if (!"OPEN".equals(listingStatus) || committedNode.asBoolean()) {
+                throw new ListingNotAvailableException("Listing is already locked or sold.");
+            }
+        } catch (OfferParticipantForbiddenException | OfferNotAcceptedException
+                | ListingNotAvailableException | TradingUnavailableException known) {
+            throw known;
+        } catch (IllegalArgumentException invalid) {
+            throw invalid;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new TradingUnavailableException("Trading offer verification was interrupted.");
+        } catch (IOException failure) {
+            throw new TradingUnavailableException("Trading offer verification is unavailable.");
+        }
     }
 
     public void commit(Contract contract, PaymentTracking tracking) {
@@ -107,11 +173,42 @@ public class TradingDepositClient {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
+    private String requiredText(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        if (!value.isTextual() || value.asText().isBlank()) {
+            throw new TradingUnavailableException("Trading returned invalid offer field: " + field);
+        }
+        return value.asText();
+    }
+
+    private String uuid(String value, String field) {
+        if (value == null) throw new IllegalArgumentException(field + " must be a UUID.");
+        try {
+            String parsed = UUID.fromString(value).toString();
+            if (!parsed.equalsIgnoreCase(value)) throw new IllegalArgumentException();
+            return parsed;
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException(field + " must be a UUID.");
+        }
+    }
+
     public static class TradingUnavailableException extends RuntimeException {
         public TradingUnavailableException(String message) { super(message); }
     }
 
     public static class DepositClaimConflictException extends IllegalStateException {
         public DepositClaimConflictException(String message) { super(message); }
+    }
+
+    public static class ListingNotAvailableException extends IllegalStateException {
+        public ListingNotAvailableException(String message) { super(message); }
+    }
+
+    public static class OfferNotAcceptedException extends IllegalStateException {
+        public OfferNotAcceptedException(String message) { super(message); }
+    }
+
+    public static class OfferParticipantForbiddenException extends RuntimeException {
+        public OfferParticipantForbiddenException(String message) { super(message); }
     }
 }

@@ -298,4 +298,70 @@ describe('Reverse Proxy Routing Matrix & Streaming Tests (BA - SOA.md §4, §15,
     expect(requests).toHaveLength(1);
     expect(requests[0].url).toBe(mediaPath);
   });
+
+  it('TC-PROXY-10: Preserves subpaths for Chat media/messages/read and Payment contracts/deposits/disputes', async () => {
+    const roomId = 'f72a08bd-33d7-4221-9e55-55d5d7f2e2f0';
+    const contractId = 'd25c8106-a76f-4480-a747-6f0c7e2a042d';
+    const disputeId = '419a5f73-efe3-4a2c-89ed-6e2342d1f865';
+
+    const multipartPayload = 'fake-multipart-bytes';
+    const chatMediaRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/conversations/${roomId}/media`,
+      headers: {
+        authorization: `Bearer ${validToken}`,
+        'content-type': 'multipart/form-data; boundary=----Boundary123',
+        'content-length': String(Buffer.byteLength(multipartPayload)),
+      },
+      payload: multipartPayload,
+    });
+    expect(chatMediaRes.statusCode).toBe(200);
+
+    const chatReadRes = await app.inject({
+      method: 'PUT',
+      url: `/api/v1/conversations/${roomId}/read`,
+      headers: { authorization: `Bearer ${validToken}` },
+      payload: { messageId: 'a9d2c9e8-c777-4683-8238-1fda1bb4c653' },
+    });
+    expect(chatReadRes.statusCode).toBe(200);
+
+    const payRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/payments/deposits/${contractId}/pay`,
+      headers: { authorization: `Bearer ${validToken}` },
+      payload: {},
+    });
+    expect(payRes.statusCode).toBe(200);
+
+    const evidenceRes = await app.inject({
+      method: 'GET',
+      url: `/api/v1/payments/disputes/${disputeId}/evidence`,
+      headers: { authorization: `Bearer ${validToken}` },
+    });
+    expect(evidenceRes.statusCode).toBe(200);
+
+    const chatRequests = chatUpstream.getRecordedRequests();
+    expect(chatRequests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      `POST /api/v1/conversations/${roomId}/media`,
+      `PUT /api/v1/conversations/${roomId}/read`,
+    ]);
+
+    const paymentRequests = paymentUpstream.getRecordedRequests();
+    expect(paymentRequests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      `POST /api/v1/payments/deposits/${contractId}/pay`,
+      `GET /api/v1/payments/disputes/${disputeId}/evidence`,
+    ]);
+  });
+
+  it('TC-SEC-04: Blocks internal Trading offer route (/internal/v1/offers/:id) with 404 NOT_FOUND', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/internal/v1/offers/202fe3fd-626a-41c8-80fd-70af82c1f256',
+      headers: {
+        'x-service-key': 'spoofed-key',
+      },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(tradingUpstream.getRecordedRequests()).toHaveLength(0);
+  });
 });

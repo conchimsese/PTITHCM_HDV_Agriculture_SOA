@@ -41,6 +41,23 @@ describe('Environment Configuration (Zod Validation)', () => {
     expect(result.success).toBe(false);
   });
 
+  it('should accept comma-separated PUBLIC_APP_ORIGIN list and reject invalid or wildcard entries', () => {
+    const validMulti = EnvSchema.parse({
+      PUBLIC_APP_ORIGIN: 'http://localhost:5173, http://localhost:5178',
+    });
+    expect(validMulti.PUBLIC_APP_ORIGIN).toBe('http://localhost:5173, http://localhost:5178');
+
+    const invalidEntry = EnvSchema.safeParse({
+      PUBLIC_APP_ORIGIN: 'http://localhost:5173,not-a-valid-url',
+    });
+    expect(invalidEntry.success).toBe(false);
+
+    const wildcardEntry = EnvSchema.safeParse({
+      PUBLIC_APP_ORIGIN: 'http://localhost:5173/*',
+    });
+    expect(wildcardEntry.success).toBe(false);
+  });
+
   it('should reject invalid JWT_PUBLIC_KEYS_JSON format', () => {
     const custom = {
       JWT_PUBLIC_KEYS_JSON: 'invalid-json-string',

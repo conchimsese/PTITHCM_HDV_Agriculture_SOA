@@ -588,12 +588,17 @@
 .workspace-top-nav a,
 .workspace-menu a,
 .workspace-mobile-nav a {
+  position: relative;
   padding: 9px 12px;
   min-height: 44px;
   color: #2c4336;
   text-decoration: none;
   border-radius: 10px;
   font-weight: 500;
+}
+.workspace-menu nav a .chat-unread-dot,
+.workspace-menu nav a .nav-unread-pill {
+  margin-left: auto;
 }
 .workspace-shell nav a:hover,
 .workspace-shell nav a.active {
@@ -781,6 +786,12 @@
     height: 16px;
     padding: 0 4px;
     font-size: 10px;
+  }
+  .workspace-mobile-nav .chat-unread-dot {
+    position: absolute;
+    top: 6px;
+    right: 16px;
+    margin-inline: 0;
   }
 }
 

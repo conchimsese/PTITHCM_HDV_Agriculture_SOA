@@ -102,4 +102,41 @@ class ChatImageMessageServiceTest {
                 () -> service.markRead(ROOM, SENDER, MEDIA));
         verify(messages, never()).markReadIfUnread(any(), any(), any());
     }
+
+    @Test
+    void markReadIsIdempotentNeverDoubleDecrementsAndIgnoresOtherRooms() {
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        ChatMessageService msgService = new ChatMessageService(conversations, messages, media, outbox, publisher);
+        Instant readAt = Instant.parse("2026-10-19T01:00:00Z");
+        ChatMessage unread = new ChatMessage(MEDIA, ROOM, SENDER,
+                "TEXT", "Hello", null, null, false, Instant.now(), null);
+        ChatMessage read = new ChatMessage(MEDIA, ROOM, SENDER,
+                "TEXT", "Hello", null, null, true, unread.createdAt(), readAt);
+
+        // First markRead succeeds and publishes MessageRead
+        when(messages.findById(MEDIA)).thenReturn(Optional.of(unread));
+        when(messages.markReadIfUnread(eq(MEDIA), eq(ROOM), any())).thenReturn(Optional.of(read));
+        when(messages.countUnreadFromOthers(ROOM, RECIPIENT)).thenReturn(0L);
+        var first = msgService.markRead(ROOM, RECIPIENT, MEDIA);
+        assertTrue(first.isRead());
+        assertEquals(readAt, first.readAt());
+        assertEquals(0L, first.unreadCount());
+        verify(publisher, times(1)).publishEvent(any(ChatRealtimeEvents.MessageRead.class));
+
+        // Repeat markRead (already read) returns same readAt/unreadCount without publishing duplicate event
+        when(messages.findById(MEDIA)).thenReturn(Optional.of(read));
+        var second = msgService.markRead(ROOM, RECIPIENT, MEDIA);
+        assertTrue(second.isRead());
+        assertEquals(readAt, second.readAt());
+        assertEquals(0L, second.unreadCount());
+        verify(messages, times(1)).markReadIfUnread(any(), any(), any());
+        verify(publisher, times(1)).publishEvent(any(ChatRealtimeEvents.MessageRead.class));
+
+        // Message in another conversation cannot be marked read from this room
+        String otherRoom = "11111111-1111-4111-8111-111111111111";
+        when(messages.findById(MEDIA)).thenReturn(Optional.of(new ChatMessage(MEDIA, otherRoom, SENDER,
+                "TEXT", "Other", null, null, false, Instant.now(), null)));
+        assertThrows(ChatMessageService.MissingMessageException.class,
+                () -> msgService.markRead(ROOM, RECIPIENT, MEDIA));
+    }
 }

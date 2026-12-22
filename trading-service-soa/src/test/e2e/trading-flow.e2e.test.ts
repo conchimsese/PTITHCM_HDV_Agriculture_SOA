@@ -55,6 +55,7 @@ import {
   CreateOfferCmdHandler,
   DepositCommitCmdHandler,
   GetDepositCommitQueryHandler,
+  GetInternalOfferQueryHandler,
   GetOfferDetailQueryHandler,
   ListOfferQueryHandler,
 } from "@modules/offer/usecase";
@@ -450,6 +451,10 @@ describe("Phase 10 — End-to-End Trading Flow & Integration Smoke Test", { conc
       offerRepo,
       listingRepo,
     );
+    const getInternalOfferQueryHandler = new GetInternalOfferQueryHandler(
+      offerRepo,
+      listingRepo,
+    );
 
     const offerHttpService = new OfferHTTPService(
       createOfferCmdHandler,
@@ -458,6 +463,9 @@ describe("Phase 10 — End-to-End Trading Flow & Integration Smoke Test", { conc
       listOfferQueryHandler,
       depositCommitCmdHandler,
       getDepositCommitQueryHandler,
+      undefined,
+      undefined,
+      getInternalOfferQueryHandler,
     );
 
     // 5. Build Express app matching index.ts structure
@@ -842,5 +850,28 @@ describe("Phase 10 — End-to-End Trading Flow & Integration Smoke Test", { conc
     const body = (await recoveryRes.json()) as any;
     assert.strictEqual(body.data.contractId, contractId1);
     assert.strictEqual(body.data.paymentTrackingId, trackingId1);
+  });
+
+  // ─────────────────────────────────────────────────────────────
+  // STEP 12: Internal GET /internal/v1/offers/:offerId verification
+  // ─────────────────────────────────────────────────────────────
+  it("Step 12: Internal GET /internal/v1/offers/:offerId enforces X-Service-Key and exposes listing lock state", async () => {
+    const missingKeyRes = await fetch(`${baseUrl}/internal/v1/offers/${createdOfferId}`);
+    assert.strictEqual(missingKeyRes.status, 403);
+
+    const okRes = await fetch(`${baseUrl}/internal/v1/offers/${createdOfferId}`, {
+      headers: {
+        "X-Service-Key": TEST_PAYMENT_SERVICE_KEY,
+      },
+    });
+    assert.strictEqual(okRes.status, 200);
+    const body = (await okRes.json()) as any;
+    assert.strictEqual(body.data.offerId, createdOfferId);
+    assert.strictEqual(body.data.listingId, createdListingId);
+    assert.strictEqual(body.data.farmerId, farmerId);
+    assert.strictEqual(body.data.traderId, traderId);
+    assert.strictEqual(body.data.status, "ACCEPTED");
+    assert.strictEqual(body.data.listingStatus, "SOLD");
+    assert.strictEqual(body.data.depositCommitted, true);
   });
 });

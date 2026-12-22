@@ -5,6 +5,7 @@ import { IOutboxRepository } from "@share/outbox/interface";
 import {
   CreateOfferDTO,
   DepositCommitDTO,
+  InternalOfferStateDTO,
   OfferCondDTO,
   OfferResponseDTO,
 } from "../model";
@@ -20,6 +21,7 @@ import { GetOfferDetailQueryHandler } from "./get-offer-detail";
 import { ListOfferQueryHandler } from "./list-offer";
 import { DepositCommitCmdHandler } from "./deposit-commit";
 import { GetDepositCommitQueryHandler } from "./get-deposit-commit";
+import { GetInternalOfferQueryHandler } from "./get-internal-offer";
 
 export * from "./create-offer";
 export * from "./accept-offer";
@@ -29,6 +31,7 @@ export * from "./get-offer-detail";
 export * from "./list-offer";
 export * from "./deposit-commit";
 export * from "./get-deposit-commit";
+export * from "./get-internal-offer";
 
 /**
  * Composite Offer Use Case facade.
@@ -43,6 +46,7 @@ export class OfferUseCase implements IOfferUseCase {
   private readonly listQueryHandler: ListOfferQueryHandler;
   private readonly depositCommitCmdHandler: DepositCommitCmdHandler;
   private readonly getDepositCommitQueryHandler: GetDepositCommitQueryHandler;
+  private readonly getInternalOfferQueryHandler: GetInternalOfferQueryHandler;
 
   constructor(
     offerRepository: IOfferRepository,
@@ -70,6 +74,10 @@ export class OfferUseCase implements IOfferUseCase {
       listingRepository,
     );
     this.getDepositCommitQueryHandler = new GetDepositCommitQueryHandler(
+      offerRepository,
+      listingRepository,
+    );
+    this.getInternalOfferQueryHandler = new GetInternalOfferQueryHandler(
       offerRepository,
       listingRepository,
     );
@@ -151,6 +159,10 @@ export class OfferUseCase implements IOfferUseCase {
       contractId,
       paymentTrackingId,
     });
+  }
+
+  async getInternalOffer(offerId: string): Promise<InternalOfferStateDTO> {
+    return this.getInternalOfferQueryHandler.query({ offerId });
   }
 }
 

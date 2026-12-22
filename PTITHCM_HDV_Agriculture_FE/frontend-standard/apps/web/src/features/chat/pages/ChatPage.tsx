@@ -3,6 +3,7 @@ import {
   ContractPage,
   ContractForm,
   createContractFromOffer,
+  formatPaymentActionError,
 } from '../../payments/pages/PaymentsPage';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -116,16 +117,20 @@ function ConnectedChat() {
               </p>
             )}
             <div className="messenger-list-items">
-              {rooms.isPending && <p>Đang tải…</p>}
+              {rooms.isPending && <p role="status">Đang tải danh sách trò chuyện…</p>}
               {rooms.error && (
-                <p className="error">
-                  {rooms.error.message}
-                  <button onClick={() => void rooms.refetch()}>Thử lại</button>
-                </p>
+                <div className="error" role="alert">
+                  <p style={{ margin: '0 0 8px' }}>{rooms.error.message}</p>
+                  <button type="button" className="secondary" onClick={() => void rooms.refetch()}>
+                    Thử lại
+                  </button>
+                </div>
               )}
               {filteredRooms.map((room) => (
                 <NavLink
-                  className="room-link"
+                  className={({ isActive }) =>
+                    `room-link${(room.unreadCount ?? 0) > 0 ? ' has-unread' : ''}${isActive ? ' active' : ''}`
+                  }
                   key={room.conversationId}
                   to={'/chat/' + room.conversationId}
                   title={`Mã báo giá: ${room.offerId}`}
@@ -137,7 +142,10 @@ function ConnectedChat() {
                     <strong>Giao dịch #{room.offerId.slice(-4).toUpperCase()}</strong>
                     <small className="tabular-nums">
                       {!!room.unreadCount && (
-                        <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+                        <>
+                          <span className="chat-unread-dot" aria-label="Có tin nhắn chưa đọc" />
+                          <span className="room-unread-count">{room.unreadCount} mới · </span>
+                        </>
                       )}
                       {room.contractId ? 'Đã có hợp đồng' : 'Cuộc trò chuyện'}
                     </small>
@@ -152,6 +160,8 @@ function ConnectedChat() {
               )}
               {rooms.hasNextPage && (
                 <button
+                  type="button"
+                  className="secondary"
                   disabled={rooms.isFetchingNextPage}
                   onClick={() => void rooms.fetchNextPage()}
                 >
@@ -161,7 +171,7 @@ function ConnectedChat() {
             </div>
           </aside>
           {conversationId ? (
-            <Room key={session?.accountId + conversationId} id={conversationId} />
+            <Room key={`${session?.accountId ?? 'anon'}:${conversationId}`} id={conversationId} />
           ) : (
             <section className="panel messenger-empty">
               <UiIcon name="chat" />
@@ -234,7 +244,11 @@ function Room({ id }: { id: string }) {
     }
     markVisibleRoom();
     document.addEventListener('visibilitychange', markVisibleRoom);
-    return () => document.removeEventListener('visibilitychange', markVisibleRoom);
+    window.addEventListener('focus', markVisibleRoom);
+    return () => {
+      document.removeEventListener('visibilitychange', markVisibleRoom);
+      window.removeEventListener('focus', markVisibleRoom);
+    };
   }, [cache, history.data, id, session?.accountId]);
 
   return (
@@ -250,7 +264,11 @@ function Room({ id }: { id: string }) {
             </span>
             <div>
               <h2>Giao dịch #{shortTradeCode}</h2>
-              <small className="muted tabular-nums">Mã phòng #{shortRoomCode}</small>
+              <small className="muted tabular-nums">
+                {room.isPending && !room.data
+                  ? 'Đang tải thông tin phòng…'
+                  : `Mã phòng #${shortRoomCode}`}
+              </small>
             </div>
           </div>
           <span className={`connection-pill ${isLive ? 'is-live' : ''}`} role="status">
@@ -261,14 +279,27 @@ function Room({ id }: { id: string }) {
             {connection}
           </span>
         </div>
-        {[history.error, room.error, send.error, image.error].filter(Boolean).map((e, i) => (
-          <p className="error" role="alert" key={i}>
-            {e?.message}
-          </p>
-        ))}
-        {history.error && <button onClick={() => void history.refetch()}>Tải lại tin nhắn</button>}
+        {(room.error || history.error) && (
+          <div className="error" role="alert" style={{ marginBottom: '10px' }}>
+            <p style={{ margin: '0 0 8px' }}>{(room.error ?? history.error)?.message}</p>
+            <div className="actions">
+              {room.error && (
+                <button type="button" className="secondary" onClick={() => void room.refetch()}>
+                  Tải lại phòng
+                </button>
+              )}
+              {history.error && (
+                <button type="button" className="secondary" onClick={() => void history.refetch()}>
+                  Tải lại tin nhắn
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {history.hasNextPage && (
           <button
+            type="button"
+            className="secondary"
             disabled={history.isFetchingNextPage}
             onClick={() => void history.fetchNextPage()}
           >
@@ -297,16 +328,27 @@ function Room({ id }: { id: string }) {
                     );
                     if (!current || !farmerId)
                       throw Error('Không tìm thấy nông dân trong cuộc trò chuyện.');
-                    const contract = await createContractFromOffer({
-                      ...values,
-                      offerId: current.offerId,
-                      conversationId: id,
-                      farmerId,
-                    });
-                    setDrafting(false);
-                    setOpenedContract(contract.contractId);
-                    void cache.invalidateQueries({ queryKey: ['chat', session.accountId] });
-                    void cache.invalidateQueries({ queryKey: ['payments', session.accountId] });
+                    try {
+                      const contract = await createContractFromOffer({
+                        ...values,
+                        offerId: current.offerId,
+                        conversationId: id,
+                        farmerId,
+                      });
+                      setDrafting(false);
+                      setOpenedContract(contract.contractId);
+                    } catch (err) {
+                      throw new Error(formatPaymentActionError(err, 'create'), { cause: err });
+                    } finally {
+                      void cache.invalidateQueries({ queryKey: ['chat', session.accountId] });
+                      void cache.invalidateQueries({ queryKey: ['payments', session.accountId] });
+                      void cache.invalidateQueries({
+                        queryKey: ['notifications', session.accountId],
+                      });
+                      void cache.invalidateQueries({ queryKey: ['listings'] });
+                      void cache.invalidateQueries({ queryKey: ['listing'] });
+                      void cache.invalidateQueries({ queryKey: ['offers'] });
+                    }
                   }}
                 />
               )
@@ -315,9 +357,9 @@ function Room({ id }: { id: string }) {
         )}
         <div className="messages" ref={messagesRef}>
           {history.isPending ? (
-            <p>Đang tải…</p>
+            <p role="status">Đang tải tin nhắn…</p>
           ) : messages.length === 0 ? (
-            <p>Chưa có tin nhắn. Bắt đầu trao đổi tại đây.</p>
+            <p className="muted">Chưa có tin nhắn. Bắt đầu trao đổi tại đây.</p>
           ) : (
             messages.map((m) => (
               <article
@@ -325,12 +367,26 @@ function Room({ id }: { id: string }) {
                 className={'bubble ' + (m.senderId === session?.accountId ? 'mine' : '')}
               >
                 {m.messageType === 'CONTRACT' ? (
-                  <button
-                    type="button"
-                    onClick={() => setOpenedContract(m.contractId ?? undefined)}
-                  >
-                    Xem hợp đồng
-                  </button>
+                  <div className="chat-contract-card">
+                    <div className="chat-contract-card-title">
+                      <UiIcon name="contracts" size={16} />
+                      <strong>
+                        Hợp đồng mùa vụ
+                        {m.contractId ? ` HĐ-${m.contractId.slice(-6).toUpperCase()}` : ''}
+                      </strong>
+                    </div>
+                    <p className="chat-contract-card-desc">
+                      Xem điều khoản, trạng thái duyệt và tiền cọc mô phỏng 5%.
+                    </p>
+                    <button
+                      type="button"
+                      className="chat-contract-open-btn"
+                      disabled={!m.contractId}
+                      onClick={() => m.contractId && setOpenedContract(m.contractId)}
+                    >
+                      Xem hợp đồng
+                    </button>
+                  </div>
                 ) : m.messageType === 'IMAGE' && m.attachmentUrl ? (
                   <PrivateImage path={m.attachmentUrl} />
                 ) : (
@@ -348,8 +404,13 @@ function Room({ id }: { id: string }) {
             ))
           )}
         </div>
-        {room.data?.status === 'ACTIVE' && (
+        {room.data?.status === 'ACTIVE' ? (
           <>
+            {(send.error || image.error) && (
+              <p className="error composer-error" role="alert">
+                {(send.error ?? image.error)?.message}
+              </p>
+            )}
             <form
               className="composer-form"
               onSubmit={(e) => {
@@ -371,6 +432,7 @@ function Room({ id }: { id: string }) {
                   disabled={image.isPending || send.isPending}
                   onChange={(e) => {
                     const file = e.target.files?.[0];
+                    if (image.error) image.reset();
                     if (file) image.mutate(file);
                     e.target.value = '';
                   }}
@@ -384,7 +446,10 @@ function Room({ id }: { id: string }) {
                   maxLength={2000}
                   placeholder="Nhắn tin trao đổi…"
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => {
+                    if (send.error) send.reset();
+                    setText(e.target.value);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
@@ -404,6 +469,12 @@ function Room({ id }: { id: string }) {
               </button>
             </form>
           </>
+        ) : (
+          room.data && (
+            <p className="muted" style={{ margin: '10px 0 0' }}>
+              Cuộc trò chuyện đã đóng. Bạn vẫn có thể xem lại lịch sử tin nhắn và hợp đồng.
+            </p>
+          )
         )}
       </section>
       <aside className="panel messenger-details">
@@ -491,8 +562,10 @@ function ChatContractDialog({
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    element.showModal();
-    return () => element.close();
+    if (!element.open) element.showModal();
+    return () => {
+      if (element.open) element.close();
+    };
   }, []);
 
   return (
@@ -500,6 +573,9 @@ function ChatContractDialog({
       ref={dialog}
       className="chat-contract-dialog"
       aria-labelledby="chat-contract-title"
+      onClick={(event) => {
+        if (event.target === dialog.current) close();
+      }}
       onCancel={(event) => {
         event.preventDefault();
         close();

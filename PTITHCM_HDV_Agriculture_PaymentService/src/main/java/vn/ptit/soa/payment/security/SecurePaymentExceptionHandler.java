@@ -42,6 +42,26 @@ public class SecurePaymentExceptionHandler {
         return error(HttpStatus.FORBIDDEN, "FORBIDDEN", "This account cannot perform the action.", request);
     }
 
+    @ExceptionHandler(vn.ptit.soa.payment.contract.TradingDepositClient.OfferParticipantForbiddenException.class)
+    public ResponseEntity<Map<String, Object>> offerParticipantMismatch(
+            vn.ptit.soa.payment.contract.TradingDepositClient.OfferParticipantForbiddenException exception,
+            HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, "OFFER_PARTICIPANT_MISMATCH", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler({vn.ptit.soa.payment.contract.TradingDepositClient.ListingNotAvailableException.class,
+            vn.ptit.soa.payment.contract.TradingDepositClient.DepositClaimConflictException.class})
+    public ResponseEntity<Map<String, Object>> listingNotAvailable(IllegalStateException exception,
+            HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, "LISTING_NOT_AVAILABLE", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(vn.ptit.soa.payment.contract.TradingDepositClient.OfferNotAcceptedException.class)
+    public ResponseEntity<Map<String, Object>> offerNotAccepted(IllegalStateException exception,
+            HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, "OFFER_NOT_ACCEPTED", exception.getMessage(), request);
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> conflict(IllegalStateException exception,
             HttpServletRequest request) {

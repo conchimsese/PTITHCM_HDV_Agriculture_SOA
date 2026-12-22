@@ -72,4 +72,34 @@ class DepositServiceTest {
         verifyNoInteractions(trading, finalizer);
         verify(tracking, never()).findByContractId(CONTRACT_ID);
     }
+
+    @Test
+    void competingDepositConflictReturnsConflictWithoutFinalizing() {
+        org.mockito.Mockito.doThrow(new TradingDepositClient.DepositClaimConflictException(
+                "Listing was committed to another Contract."))
+                .when(trading).commit(contract, deposit);
+        assertThrows(TradingDepositClient.DepositClaimConflictException.class,
+                () -> service.pay(CONTRACT_ID, TRADER));
+        verifyNoInteractions(finalizer);
+    }
+
+    @Test
+    void idempotentPayOnAlreadyLockedDepositSkipsTradingCommit() {
+        Instant now = Instant.now();
+        Contract active = new Contract(CONTRACT_ID, contract.offerId(), contract.conversationId(),
+                contract.farmerId(), TRADER, contract.totalAmount(), contract.terms(),
+                contract.deliveryDate(), "ACTIVE", contract.penaltyRate(), null, 3, now, now);
+        PaymentTracking locked = new PaymentTracking(TRACKING, CONTRACT_ID, deposit.depositRate(),
+                deposit.depositAmount(), "LOCKED", now, deposit.deliveryDate(),
+                null, null, null, false, 2, now, now);
+        when(contracts.findById(CONTRACT_ID)).thenReturn(Optional.of(active));
+        when(tracking.findByContractId(CONTRACT_ID)).thenReturn(Optional.of(locked));
+        DepositFinalizer.PayResult expected = new DepositFinalizer.PayResult(
+                TRACKING, CONTRACT_ID, deposit.depositAmount(), "LOCKED", "ACTIVE", true);
+        when(finalizer.finish(CONTRACT_ID, TRADER, TRACKING)).thenReturn(expected);
+
+        assertEquals(expected, service.pay(CONTRACT_ID, TRADER));
+        verifyNoInteractions(trading);
+        verify(finalizer).finish(CONTRACT_ID, TRADER, TRACKING);
+    }
 }
