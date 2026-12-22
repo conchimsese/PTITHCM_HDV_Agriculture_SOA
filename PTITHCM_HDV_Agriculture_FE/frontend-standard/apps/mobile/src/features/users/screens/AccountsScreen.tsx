@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Alert, FlatList, Text, View } from 'react-native';
+import { Alert, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { colors, radius, shadows, spacing } from '@agri/design-tokens';
+import { useSafeAreaEdges } from '../../../shared/layouts/MobileTabBar';
 import {
   accountStatusLabels,
   accountStatusSchema,
@@ -12,118 +14,185 @@ import {
   type AccountFilters,
   type AccountStatus,
 } from '@agri/contracts';
-import { Action, Failure, Field, Loading, Screen, ui } from '../../../shared/ui/Screen';
+import {
+  Action,
+  Banner,
+  BrandHeader,
+  EmptyState,
+  Failure,
+  Field,
+  FilterChip,
+  Loading,
+  PressableCard,
+  RoleCard,
+  Screen,
+  StatusBadge,
+  ui,
+} from '../../../shared/ui/Screen';
 import { useAccount, useAccounts, useManageAccount, useSession } from '../hooks/useUsers';
 import { ProfileEditor } from '../components/ProfileEditor';
+import { statusTone } from './ProfileScreen';
+
+function initialsOf(name: string) {
+  return name.trim().slice(0, 2).toUpperCase() || 'TK';
+}
+
 export function AccountsScreen() {
   const session = useSession();
+  const edges = useSafeAreaEdges();
   const [filters, setFilters] = useState<AccountFilters>({ page: 0 });
   const query = useAccounts(filters);
+
   if (!session?.tokens) return <Redirect href="/" />;
-  if (session.role !== 'ADMIN')
+  if (session.role !== 'ADMIN') {
     return (
-      <Screen title="Không có quyền truy cập">
-        <Action title="Về hồ sơ" onPress={() => router.replace('/tai-khoan')} />
+      <Screen
+        title="Không có quyền truy cập"
+        subtitle="Chức năng này chỉ dành cho quản trị viên."
+        backLabel="Hồ sơ"
+        onBack={() => router.replace('/tai-khoan')}
+      >
+        <Action title="Về hồ sơ cá nhân" onPress={() => router.replace('/tai-khoan')} />
       </Screen>
     );
+  }
+
   return (
-    <SafeAreaView style={ui.screen}>
+    <SafeAreaView style={ui.screen} edges={edges}>
       <FlatList
         contentContainerStyle={ui.content}
+        showsVerticalScrollIndicator={false}
         data={query.data?.items ?? []}
         keyExtractor={(item) => item.accountId}
         refreshing={query.isFetching}
         onRefresh={() => void query.refetch()}
         ListHeaderComponent={
-          <View style={{ gap: 16 }}>
-            <Text style={ui.brand}>❧ Ruộng Lúa Việt</Text>
-            <Text style={ui.title}>Quản lý tài khoản</Text>
-            <Action title="Về hồ sơ" secondary onPress={() => router.replace('/tai-khoan')} />
-            <Action title="+ Tạo tài khoản" onPress={() => router.push('/tao-tai-khoan')} />
-            <Text style={ui.label}>Vai trò</Text>
-            <View style={ui.row}>
-              <Action
-                title="Tất cả"
-                secondary={Boolean(filters.role)}
-                onPress={() => setFilters({ ...filters, role: undefined, page: 0 })}
-              />
-              {roleSchema.options.map((role) => (
-                <Action
-                  key={role}
-                  title={userRoleLabels[role]}
-                  secondary={filters.role !== role}
-                  onPress={() => setFilters({ ...filters, role, page: 0 })}
-                />
-              ))}
+          <View style={styles.listHeader}>
+            <BrandHeader
+              rightSlot={
+                <Action title="Tạo mới" compact onPress={() => router.push('/tao-tai-khoan')} />
+              }
+            />
+            <View style={styles.heading}>
+              <Text style={ui.title}>Quản lý tài khoản</Text>
+              {query.data && (
+                <Text style={[ui.caption, ui.tabular]}>{query.data.totalElements} tài khoản</Text>
+              )}
             </View>
-            <Text style={ui.label}>Trạng thái</Text>
-            <View style={ui.row}>
-              <Action
-                title="Tất cả"
-                secondary={Boolean(filters.status)}
-                onPress={() => setFilters({ ...filters, status: undefined, page: 0 })}
-              />
-              {accountStatusSchema.options.map((status) => (
-                <Action
-                  key={status}
-                  title={accountStatusLabels[status]}
-                  secondary={filters.status !== status}
-                  onPress={() => setFilters({ ...filters, status, page: 0 })}
+
+            <View style={styles.filterBlock}>
+              <Text style={ui.caption}>Vai trò</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                <FilterChip
+                  label="Tất cả"
+                  active={!filters.role}
+                  onPress={() => setFilters({ ...filters, role: undefined, page: 0 })}
                 />
-              ))}
+                {roleSchema.options.map((role) => (
+                  <FilterChip
+                    key={role}
+                    label={userRoleLabels[role]}
+                    active={filters.role === role}
+                    onPress={() => setFilters({ ...filters, role, page: 0 })}
+                  />
+                ))}
+              </ScrollView>
             </View>
-            {query.isPending && <Loading />}
+
+            <View style={styles.filterBlock}>
+              <Text style={ui.caption}>Trạng thái</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                <FilterChip
+                  label="Tất cả"
+                  active={!filters.status}
+                  onPress={() => setFilters({ ...filters, status: undefined, page: 0 })}
+                />
+                {accountStatusSchema.options.map((status) => (
+                  <FilterChip
+                    key={status}
+                    label={accountStatusLabels[status]}
+                    active={filters.status === status}
+                    onPress={() => setFilters({ ...filters, status, page: 0 })}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+
+            {query.isPending && <Loading label="Đang tải danh sách…" />}
             {query.error && <Failure error={query.error} retry={() => void query.refetch()} />}
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={ui.card}>
-            <Text style={ui.label}>{item.username}</Text>
-            <Text style={ui.subtitle}>{item.email}</Text>
-            <Text style={ui.badge}>
-              {userRoleLabels[item.role]} · {accountStatusLabels[item.status]}
-            </Text>
-            <Action
-              title="Xem chi tiết"
-              secondary
-              onPress={() =>
-                router.push({
-                  pathname: '/chi-tiet-tai-khoan',
-                  params: { accountId: item.accountId },
-                })
-              }
-            />
-          </View>
-        )}
-        ListEmptyComponent={
-          !query.isPending && !query.error ? (
-            <Text style={ui.subtitle}>Không có tài khoản khớp bộ lọc.</Text>
-          ) : undefined
-        }
-        ListFooterComponent={
-          <View style={{ gap: 16 }}>
-            <Text style={ui.subtitle}>
-              Trang {filters.page + 1} / {Math.max(1, query.data?.totalPages ?? 0)} ·{' '}
-              {query.data?.totalElements ?? 0} tài khoản
-            </Text>
-            <View style={ui.row}>
-              <View style={ui.flex}>
-                <Action
-                  title="← Trước"
-                  secondary
-                  disabled={filters.page === 0 || query.isFetching}
-                  onPress={() => setFilters({ ...filters, page: filters.page - 1 })}
-                />
-              </View>
-              <View style={ui.flex}>
-                <Action
-                  title="Sau →"
-                  secondary
-                  disabled={filters.page + 1 >= (query.data?.totalPages ?? 0) || query.isFetching}
-                  onPress={() => setFilters({ ...filters, page: filters.page + 1 })}
+        renderItem={({ item, index }) => (
+          <PressableCard
+            index={index}
+            accessibilityLabel={`Xem chi tiết ${item.username}`}
+            onPress={() =>
+              router.push({
+                pathname: '/chi-tiet-tai-khoan',
+                params: { accountId: item.accountId },
+              })
+            }
+            style={styles.accountRow}
+          >
+            <View style={styles.rowAvatar}>
+              <Text style={styles.rowAvatarText}>{initialsOf(item.username)}</Text>
+            </View>
+            <View style={styles.rowBody}>
+              <Text style={styles.rowTitle} numberOfLines={1}>
+                {item.username}
+              </Text>
+              <Text style={ui.caption} numberOfLines={1}>
+                {item.email}
+              </Text>
+              <View style={ui.row}>
+                <StatusBadge label={userRoleLabels[item.role]} tone="brand" />
+                <StatusBadge
+                  label={accountStatusLabels[item.status]}
+                  tone={statusTone(item.status)}
+                  dot
                 />
               </View>
             </View>
+            <View style={styles.chevronRight} accessibilityElementsHidden />
+          </PressableCard>
+        )}
+        ListEmptyComponent={
+          !query.isPending && !query.error ? (
+            <EmptyState
+              title="Không có tài khoản phù hợp"
+              description="Thử xóa bộ lọc vai trò hoặc trạng thái để xem thêm tài khoản."
+              actionLabel="Xóa bộ lọc"
+              onAction={() => setFilters({ page: 0 })}
+            />
+          ) : undefined
+        }
+        ListFooterComponent={
+          <View style={styles.pagination}>
+            <Action
+              title="Trước"
+              secondary
+              compact
+              disabled={filters.page === 0 || query.isFetching}
+              onPress={() => setFilters({ ...filters, page: filters.page - 1 })}
+            />
+            <Text style={[ui.caption, ui.tabular]}>
+              Trang {filters.page + 1} / {Math.max(1, query.data?.totalPages ?? 0)}
+            </Text>
+            <Action
+              title="Sau"
+              secondary
+              compact
+              disabled={filters.page + 1 >= (query.data?.totalPages ?? 0) || query.isFetching}
+              onPress={() => setFilters({ ...filters, page: filters.page + 1 })}
+            />
           </View>
         }
       />
@@ -139,41 +208,60 @@ export function AccountDetailScreen() {
   const [reason, setReason] = useState('');
   const [status, setStatus] = useState<Exclude<AccountStatus, 'UNVERIFIED'>>('ACTIVE');
   const [error, setError] = useState('');
+
   if (!session?.tokens) return <Redirect href="/" />;
   if (session.role !== 'ADMIN') return <Redirect href="/tai-khoan" />;
+
   return (
-    <Screen title="Chi tiết tài khoản">
-      <Action
-        title="← Danh sách tài khoản"
-        secondary
-        onPress={() => router.replace('/quan-ly-tai-khoan')}
-      />
+    <Screen
+      title="Chi tiết tài khoản"
+      backLabel="Danh sách"
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/quan-ly-tai-khoan'))}
+    >
       {query.isPending ? (
-        <Loading />
+        <Loading label="Đang tải tài khoản…" />
       ) : query.error ? (
         <Failure error={query.error} retry={() => void query.refetch()} />
       ) : (
         query.data && (
           <>
             <View style={ui.card}>
-              <Text style={ui.title}>{query.data.username}</Text>
-              <Text style={ui.subtitle}>{query.data.email}</Text>
-              <Text style={ui.badge}>
-                {userRoleLabels[query.data.role]} · {accountStatusLabels[query.data.status]}
-              </Text>
+              <View style={styles.detailHead}>
+                <View style={[styles.rowAvatar, styles.detailAvatar]}>
+                  <Text style={[styles.rowAvatarText, { fontSize: 18 }]}>
+                    {initialsOf(query.data.username)}
+                  </Text>
+                </View>
+                <View style={styles.rowBody}>
+                  <Text style={styles.detailName}>{query.data.username}</Text>
+                  <Text style={ui.caption}>{query.data.email}</Text>
+                  <View style={ui.row}>
+                    <StatusBadge label={userRoleLabels[query.data.role]} tone="brand" />
+                    <StatusBadge
+                      label={accountStatusLabels[query.data.status]}
+                      tone={statusTone(query.data.status)}
+                      dot
+                    />
+                  </View>
+                </View>
+              </View>
             </View>
+
             <ProfileEditor key={query.data.accountId} account={query.data} targetId={accountId} />
+
             <View style={ui.card}>
-              <Text style={ui.label}>Trạng thái hoạt động</Text>
-              <Text style={ui.subtitle}>
-                Tài khoản chưa xác minh cần hoàn tất OTP trước khi kích hoạt.
-              </Text>
+              <View style={{ gap: 4 }}>
+                <Text style={ui.sectionTitle}>Trạng thái hoạt động</Text>
+                <Text style={ui.caption}>
+                  Tài khoản chưa xác minh cần hoàn tất OTP trước khi kích hoạt.
+                </Text>
+              </View>
               <View style={ui.row}>
                 {(['ACTIVE', 'LOCKED', 'INACTIVE'] as const).map((next) => (
-                  <Action
+                  <FilterChip
                     key={next}
-                    title={accountStatusLabels[next]}
-                    secondary={status !== next}
+                    label={accountStatusLabels[next]}
+                    active={status === next}
                     disabled={
                       mutation.isPending || (accountId === session.accountId && next !== 'ACTIVE')
                     }
@@ -183,25 +271,30 @@ export function AccountDetailScreen() {
               </View>
               <Field
                 label="Lý do thay đổi"
+                placeholder="Ghi rõ lý do cập nhật trạng thái"
                 value={reason}
                 onChangeText={setReason}
                 maxLength={500}
                 editable={!mutation.isPending}
               />
+              {error || mutation.error ? (
+                <Banner message={error || mutation.error?.message || ''} tone="error" />
+              ) : null}
+              {mutation.isSuccess && <Banner message="Đã cập nhật tài khoản." tone="success" />}
               <Action
-                title="Cập nhật trạng thái"
-                disabled={
-                  mutation.isPending || (accountId === session.accountId && status !== 'ACTIVE')
-                }
+                title={mutation.isPending ? 'Đang cập nhật…' : 'Cập nhật trạng thái'}
+                busy={mutation.isPending}
+                disabled={accountId === session.accountId && status !== 'ACTIVE'}
                 onPress={() => {
                   setError('');
                   if (!reason.trim()) {
-                    setError('Vui lòng nhập lý do.');
+                    setError('Vui lòng nhập lý do thay đổi.');
                     return;
                   }
                   mutation.mutate({ id: accountId, status, reason });
                 }}
               />
+              <View style={ui.divider} />
               <Action
                 title="Ngừng hoạt động tài khoản"
                 danger
@@ -225,12 +318,6 @@ export function AccountDetailScreen() {
                   )
                 }
               />
-              {(error || mutation.error) && (
-                <Text style={ui.error} accessibilityRole="alert">
-                  {error || mutation.error?.message}
-                </Text>
-              )}
-              {mutation.isSuccess && <Text style={ui.success}>Đã cập nhật tài khoản.</Text>}
             </View>
           </>
         )
@@ -244,26 +331,32 @@ export function CreateAccountScreen() {
   const [form, setForm] = useState({ ...emptyRegistration });
   const [error, setError] = useState('');
   const mutation = useManageAccount();
+
   if (!session?.tokens) return <Redirect href="/" />;
   if (session.role !== 'ADMIN') return <Redirect href="/tai-khoan" />;
+
   return (
-    <Screen title="Tạo tài khoản">
-      <Action
-        title="← Danh sách tài khoản"
-        secondary
-        onPress={() => router.replace('/quan-ly-tai-khoan')}
-      />
+    <Screen
+      title="Tạo tài khoản"
+      backLabel="Danh sách"
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/quan-ly-tai-khoan'))}
+    >
       <View style={ui.card}>
-        <View style={ui.row}>
-          {(['FARMER', 'TRADER'] as const).map((role) => (
-            <Action
-              key={role}
-              title={userRoleLabels[role]}
-              disabled={mutation.isPending}
-              secondary={form.role !== role}
-              onPress={() => setForm({ ...form, role })}
-            />
-          ))}
+        <View style={styles.roleRow}>
+          <RoleCard
+            title="Nhà nông"
+            description="Sản xuất & đăng bán lúa"
+            selected={form.role === 'FARMER'}
+            disabled={mutation.isPending}
+            onPress={() => setForm({ ...form, role: 'FARMER' })}
+          />
+          <RoleCard
+            title="Thương lái"
+            description="Thu mua & gửi báo giá"
+            selected={form.role === 'TRADER'}
+            disabled={mutation.isPending}
+            onPress={() => setForm({ ...form, role: 'TRADER' })}
+          />
         </View>
         {(['name', 'phone', 'email', 'password', 'confirmPassword'] as const).map((key) => (
           <Field
@@ -286,14 +379,30 @@ export function CreateAccountScreen() {
             maxLength={key === 'name' ? 150 : key === 'phone' ? 20 : key === 'email' ? 254 : 72}
             secureTextEntry={key.includes('assword')}
             autoCapitalize={key === 'name' ? 'words' : 'none'}
+            numeric={key === 'phone'}
             keyboardType={
               key === 'email' ? 'email-address' : key === 'phone' ? 'phone-pad' : 'default'
             }
           />
         ))}
+        {error || mutation.error ? (
+          <Banner message={error || mutation.error?.message || ''} tone="error" />
+        ) : null}
+        {mutation.isSuccess && (
+          <Banner
+            message={
+              mutation.data &&
+              'verificationEmailStatus' in mutation.data &&
+              mutation.data.verificationEmailStatus === 'FAILED'
+                ? 'Đã tạo tài khoản nhưng gửi email thất bại. Người dùng có thể gửi lại OTP tại màn hình đăng nhập.'
+                : 'Đã tạo tài khoản. Người dùng cần xác minh OTP để hoạt động.'
+            }
+            tone="success"
+          />
+        )}
         <Action
-          title={mutation.isPending ? 'Đang tạo…' : 'Tạo và gửi email xác minh'}
-          disabled={mutation.isPending}
+          title={mutation.isPending ? 'Đang tạo…' : 'Tạo và gửi xác minh'}
+          busy={mutation.isPending}
           onPress={() => {
             setError('');
             try {
@@ -306,21 +415,58 @@ export function CreateAccountScreen() {
             }
           }}
         />
-        {(error || mutation.error) && (
-          <Text style={ui.error} accessibilityRole="alert">
-            {error || mutation.error?.message}
-          </Text>
-        )}
-        {mutation.isSuccess && (
-          <Text style={ui.success}>
-            {mutation.data &&
-            'verificationEmailStatus' in mutation.data &&
-            mutation.data.verificationEmailStatus === 'FAILED'
-              ? 'Đã tạo tài khoản nhưng gửi email thất bại. Người dùng có thể gửi lại OTP tại màn hình đăng nhập.'
-              : 'Đã tạo tài khoản. Người dùng cần xác minh email để hoạt động.'}
-          </Text>
-        )}
       </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  listHeader: { gap: spacing.lg, marginBottom: spacing.xs },
+  heading: { gap: 4 },
+  filterBlock: { gap: 6 },
+  chipRow: { gap: 8, paddingRight: 8 },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    padding: 14,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.subtle,
+  },
+  accountRowPressed: { backgroundColor: colors.brandSoft, borderColor: colors.brandBorder },
+  rowAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.brandSoft,
+    borderWidth: 1,
+    borderColor: colors.brandBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailAvatar: { width: 56, height: 56, borderRadius: 28 },
+  rowAvatarText: { color: colors.brand900, fontWeight: '700', fontSize: 14 },
+  rowBody: { flex: 1, gap: 5 },
+  rowTitle: { fontSize: 15.5, fontWeight: '700', color: colors.ink },
+  detailHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  detailName: { fontSize: 18, fontWeight: '700', color: colors.brand900 },
+  roleRow: { flexDirection: 'row', gap: 10 },
+  chevronRight: {
+    width: 8,
+    height: 8,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
+    borderColor: colors.muted,
+    transform: [{ rotate: '45deg' }],
+  },
+  pagination: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingTop: spacing.xs,
+  },
+});

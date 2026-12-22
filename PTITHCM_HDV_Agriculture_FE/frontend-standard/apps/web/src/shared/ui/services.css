@@ -113,8 +113,9 @@
   border-bottom: 1px solid #edf5ed;
 }
 .messages {
-  max-height: 55vh;
+  max-height: 55dvh;
   overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -122,15 +123,17 @@
 }
 .bubble {
   max-width: 85%;
-  background: #edf5ed;
+  background: var(--v5-surface-subtle, #ecf1ea);
+  color: var(--v5-ink, #17271e);
   padding: 12px 16px;
   border-radius: 16px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  animation: item-enter 180ms var(--ease-out) both;
 }
 .bubble.mine {
   align-self: flex-end;
-  background: #164735;
+  background: var(--v5-forest, #143b2c);
   color: white;
 }
 .bubble.mine a {
@@ -270,9 +273,13 @@
   display: block;
   color: #65776a;
 }
-.messenger .room-link.active,
-.messenger .room-link:hover {
-  background: #e9f3e9;
+.messenger .room-link.active {
+  background: var(--v5-brand-soft, #eaf4ec);
+}
+@media (hover: hover) and (pointer: fine) {
+  .messenger .room-link:hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+  }
 }
 .messenger .room-link {
   border: 1px solid transparent;
@@ -492,7 +499,7 @@
 }
 .status-dot.connected {
   background: #1f8a4c;
-  box-shadow: 0 0 0 3px rgba(31, 138, 76, 0.16);
+  animation: live-pulse 2.4s ease-out infinite;
 }
 .status-dot.retrying {
   background: #9f6710;
@@ -558,9 +565,11 @@
   font-weight: 600 !important;
   white-space: nowrap;
 }
-.composer-quick-chip:hover {
-  background: #edf5ed !important;
-  border-color: #246b45 !important;
+@media (hover: hover) and (pointer: fine) {
+  .composer-quick-chip:hover {
+    background: var(--v5-brand-soft, #eaf4ec) !important;
+    border-color: var(--v5-green, #1e6640) !important;
+  }
 }
 .messenger-thread .composer-attach-btn {
   flex: 0 0 auto;
@@ -580,8 +589,10 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.messenger-thread .composer-attach-btn:hover {
-  background: #edf5ed;
+@media (hover: hover) and (pointer: fine) {
+  .messenger-thread .composer-attach-btn:hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+  }
 }
 .messenger-thread .composer-input-label {
   flex: 1 1 0;
@@ -899,8 +910,10 @@
   cursor: pointer;
   font-weight: 600;
 }
-.file-upload-btn:hover {
-  background: #edf5ed;
+@media (hover: hover) and (pointer: fine) {
+  .file-upload-btn:hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+  }
 }
 @media (max-width: 800px) {
   .messenger .messenger-empty {

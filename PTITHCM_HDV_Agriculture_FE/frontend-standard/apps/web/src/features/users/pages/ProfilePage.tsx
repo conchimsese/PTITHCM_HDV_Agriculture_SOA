@@ -53,10 +53,7 @@ export function PublicProfilePage() {
   return (
     <UserLayout>
       <header className="user-page-heading">
-        <div>
-          <small>KẾT NỐI ĐỐI TÁC</small>
-          <h1>Hồ sơ công khai</h1>
-        </div>
+        <h1>Hồ sơ công khai</h1>
       </header>
       {query.isPending ? (
         <p role="status">Đang tải…</p>

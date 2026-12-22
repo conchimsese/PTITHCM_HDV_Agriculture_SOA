@@ -19,11 +19,22 @@
   color: #526459;
   line-height: 1.65;
 }
-.dash-kicker {
-  font-size: 12px !important;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #246b45 !important;
+.dash-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dash-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--v5-bronze, #6e4e0d);
+  background: var(--v5-accent-soft, #faf2dd);
+  border: 1px solid var(--v5-accent-border, #e9d6a2);
 }
 .dash-badge {
   align-self: flex-start;
@@ -197,11 +208,37 @@
   aspect-ratio: 1 / 1;
 }
 
+.season-dashboard-main > section,
+.season-dashboard-main > .kpi-grid {
+  animation: item-enter 240ms var(--ease-out) both;
+}
+.season-dashboard-main > :nth-child(2) {
+  animation-delay: 0ms;
+}
+.season-dashboard-main > :nth-child(3) {
+  animation-delay: 45ms;
+}
+.season-dashboard-main > :nth-child(4) {
+  animation-delay: 85ms;
+}
+.season-dashboard-main > :nth-child(5) {
+  animation-delay: 120ms;
+}
 .season-hero-art img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 320ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .season-hero:hover .season-hero-art img {
+    transform: scale(1.03);
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--v5-shadow-popover);
+  }
 }
 
 .season-chip {
@@ -227,32 +264,52 @@
 }
 
 .season-links .season-primary {
-  background: #246b45;
+  background: var(--v5-green, #1e6640);
   color: white;
+  border: 0;
   border-radius: 10px;
   padding: 0 16px;
   font-weight: 600;
   text-decoration: none;
   gap: 6px;
+  transition:
+    background-color 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.season-links .season-primary:hover {
-  background: #164735;
+.season-links .season-primary:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .season-links .season-primary:hover {
+    background: var(--v5-forest, #143b2c);
+  }
 }
 
 .season-links .season-secondary {
   background: #fff;
-  border: 1px solid #c9d8cd;
+  border: 1px solid var(--v5-input-border, #bdcbc0);
   border-radius: 10px;
-  color: #164735;
+  color: var(--v5-forest, #143b2c);
   font-weight: 600;
   padding: 0 16px;
   text-decoration: none;
   gap: 6px;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.season-links .season-secondary:hover {
-  background: #edf5ed;
+.season-links .season-secondary:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .season-links .season-secondary:hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+  }
 }
 
 .kpi-grid {
@@ -265,6 +322,9 @@
   display: grid;
   gap: 8px;
   align-content: start;
+  transition:
+    transform 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
 }
 
 .kpi-card small {
@@ -296,11 +356,21 @@
   font-weight: 600;
   text-decoration: none;
   margin-top: 4px;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.kpi-pill:hover {
-  background: #edf5ed;
-  border-color: #b9cbbd;
+.kpi-pill:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kpi-pill:hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+    border-color: var(--v5-input-border, #bdcbc0);
+  }
 }
 
 .season-related a {
@@ -308,20 +378,27 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid #e7efe8;
+  border: 1px solid var(--v5-hairline, #e9efe7);
   border-radius: 12px;
   background: #f9fbf9;
-  color: #164735;
+  color: var(--v5-forest, #143b2c);
   text-decoration: none;
   font-weight: 600;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.season-related a:hover {
-  background: #edf5ed;
-  border-color: #c9d8cd;
+.season-related a:active {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .season-related a:hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+    border-color: var(--v5-brand-border, #c5dfcc);
+  }
 }
 
 @media (max-width: 600px) {
@@ -342,14 +419,26 @@
   gap: 5px;
   min-height: 76px;
   padding: 10px;
-  border: 1px solid #dce6dd;
+  border: 1px solid var(--v5-border, #dce4da);
   border-radius: 12px;
   text-decoration: none;
   background: #f7faf5;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
 
-.season-actions a:hover {
-  background: #e9f3e9;
+.season-actions a:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .season-actions a:hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+    border-color: var(--v5-brand-border, #c5dfcc);
+    transform: translateY(-2px);
+  }
 }
 
 @media (max-width: 1100px) {

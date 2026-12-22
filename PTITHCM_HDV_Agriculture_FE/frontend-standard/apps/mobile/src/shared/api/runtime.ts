@@ -2,6 +2,8 @@ import { QueryClient } from '@tanstack/react-query';
 import {
   createApiClient,
   createAuthApi,
+  createChatApi,
+  createPaymentsApi,
   createSingleFlightRefresh,
   createTradingApi,
   getSession,
@@ -28,4 +30,6 @@ export const http = createApiClient({
   },
 });
 export const authApi = createAuthApi(http);
+export const chatApi = createChatApi(http);
+export const paymentsApi = createPaymentsApi(http);
 export const tradingApi = createTradingApi(http);

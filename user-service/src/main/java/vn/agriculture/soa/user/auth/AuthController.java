@@ -30,6 +30,10 @@ public class AuthController {
         // Container remote address only; forwarded headers are disabled, never trust client X-Forwarded-For.
         return ResponseEntity.ok().header("Cache-Control","no-store").body(service.login(request,http.getRemoteAddr()));
     }
+    @PostMapping("/google")
+    public ResponseEntity<TokenPair> google(@RequestBody @Valid GoogleAuth request) {
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(service.authenticateWithGoogle(request));
+    }
     @PostMapping("/refresh")
     public ResponseEntity<TokenPair> refresh(@RequestBody @Valid Refresh request) {
         return ResponseEntity.ok().header("Cache-Control","no-store").body(service.refreshToken(request.refreshToken()));

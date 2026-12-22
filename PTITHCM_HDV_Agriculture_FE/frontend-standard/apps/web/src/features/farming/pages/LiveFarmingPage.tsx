@@ -62,12 +62,6 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
       : page === 'journal'
         ? 'Nhật ký canh tác'
         : 'Chi phí canh tác';
-  const subtitle =
-    page === 'plots'
-      ? 'Quản lý thửa ruộng, thông số tọa độ và các mùa vụ sản xuất thực tế.'
-      : page === 'journal'
-        ? 'Theo dõi các đợt làm đất, gieo sạ, bón phân và thu hoạch theo từng mùa vụ.'
-        : 'Ghi nhận chi phí vật tư, nhân công và xem tổng chi theo mùa vụ.';
 
   const seasonPath = '/api/v1/crop-seasons/' + season?.cropSeasonId;
   const errors = [plots.error, seasons.error, report.error, save.error].filter(Boolean);
@@ -77,9 +71,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
     <div className="farm-page">
       <header className="farm-heading">
         <div>
-          <p className="farm-kicker">SỔ TAY CANH TÁC</p>
           <h1>{title}</h1>
-          <p>{subtitle}</p>
         </div>
         {plot && season && (
           <Link
@@ -89,7 +81,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
               new URLSearchParams({ plotId: plot.plotId, cropSeasonId: season.cropSeasonId })
             }
           >
-            Đăng bán lúa từ mùa vụ này →
+            Đăng bán lúa
           </Link>
         )}
         {page === 'plots' && (
@@ -582,7 +574,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
           <p>Bạn cần ít nhất một thửa ruộng và mùa vụ trước khi ghi nhật ký hoặc chi phí.</p>
           <div className="farm-links">
             <Link className="farm-primary-link" to="/ruong-vu">
-              Đến trang Ruộng và mùa vụ →
+              Đến trang Ruộng và mùa vụ
             </Link>
           </div>
         </section>

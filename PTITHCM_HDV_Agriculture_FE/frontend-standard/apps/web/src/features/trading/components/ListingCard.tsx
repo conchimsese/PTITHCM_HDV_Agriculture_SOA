@@ -40,9 +40,9 @@ export function ListingCard({ listing, userCoords, currentUserId, onMakeOffer }:
   const isAvailable = listing.status === 'OPEN';
 
   const statusMap = {
-    OPEN: { label: 'Đang mở nhận báo giá', className: 'status-open' },
-    LOCKED: { label: 'Đã nhận cọc', className: 'status-locked' },
-    SOLD: { label: 'Đã hoàn tất bán', className: 'status-sold' },
+    OPEN: { label: 'Đang mở', className: 'status-open' },
+    LOCKED: { label: 'Đã cọc', className: 'status-locked' },
+    SOLD: { label: 'Đã bán', className: 'status-sold' },
     CANCELLED: { label: 'Đã hủy', className: 'status-cancelled' },
   };
 
@@ -63,10 +63,7 @@ export function ListingCard({ listing, userCoords, currentUserId, onMakeOffer }:
           <span className="rice-icon" aria-hidden="true">
             <UiIcon name="rice" size={20} />
           </span>
-          <div>
-            <h3 className="produce-title">{listing.seedType}</h3>
-            <span className="farmer-ref">Nhà nông xác thực</span>
-          </div>
+          <h3 className="produce-title">{listing.seedType}</h3>
         </div>
         <span className={`status-pill ${currentStatus.className}`}>{currentStatus.label}</span>
       </div>
@@ -81,53 +78,43 @@ export function ListingCard({ listing, userCoords, currentUserId, onMakeOffer }:
           />
           {listing.images.length > 1 && (
             <span className="card-photo-count">
-              <UiIcon name="camera" size={14} /> {listing.images.length} ảnh
+              <UiIcon name="camera" size={14} /> {listing.images.length}
             </span>
           )}
         </div>
       ) : (
         <figure className="feed-illustration">
-          <img src={artwork.src} alt="" />
-          <figcaption>{artwork.label}</figcaption>
+          <img src={artwork.src} alt={artwork.label} />
         </figure>
       )}
+
       <div className="card-price-section">
-        <span className="price-label">Giá mong muốn:</span>
         <div className="card-price-stack">
           <span className="price-value tabular-nums">{formatVND(listing.expectedPrice)}</span>
-          {pricePerKg && <span className="price-per-kg tabular-nums">({pricePerKg})</span>}
+          {pricePerKg && <span className="price-per-kg tabular-nums">{pricePerKg}</span>}
         </div>
       </div>
 
       <div className="card-specs-grid">
         <div className="spec-item">
-          <span className="spec-label">Sản lượng dự kiến</span>
-          <span className="spec-value">{formatYield(listing.estimatedYield)}</span>
+          <span className="spec-label">Sản lượng</span>
+          <span className="spec-value tabular-nums">{formatYield(listing.estimatedYield)}</span>
         </div>
         <div className="spec-item">
           <span className="spec-label">Diện tích</span>
-          <span className="spec-value">{formatArea(listing.area)}</span>
+          <span className="spec-value tabular-nums">{formatArea(listing.area)}</span>
         </div>
         <div className="spec-item">
           <span className="spec-label">Khoảng cách</span>
-          <span className="spec-value">
-            {distanceKm !== undefined ? formatDistance(distanceKm) : 'Chưa định vị'}
-          </span>
-        </div>
-        <div className="spec-item">
-          <span className="spec-label">Tọa độ ruộng</span>
-          <span
-            className="spec-value coordinates"
-            title={`${listing.latitude}, ${listing.longitude}`}
-          >
-            {listing.latitude.toFixed(3)}, {listing.longitude.toFixed(3)}
+          <span className="spec-value tabular-nums">
+            {distanceKm !== undefined ? formatDistance(distanceKm) : '—'}
           </span>
         </div>
       </div>
 
       <div className="card-actions">
         <Link to={`/bai-dang/${listing.listingId}`} className="card-btn secondary">
-          Xem chi tiết
+          Chi tiết
         </Link>
 
         {onMakeOffer && (
@@ -138,13 +125,13 @@ export function ListingCard({ listing, userCoords, currentUserId, onMakeOffer }:
             disabled={!isAvailable || Boolean(isOwner)}
             title={
               isOwner
-                ? 'Không thể gửi báo giá cho bài đăng của chính mình'
+                ? 'Bài của bạn'
                 : !isAvailable
-                  ? 'Bài đăng không còn mở nhận báo giá'
-                  : 'Gửi đề xuất thu mua tới nông dân'
+                  ? 'Không còn mở nhận báo giá'
+                  : 'Gửi đề xuất thu mua'
             }
           >
-            {isOwner ? 'Bài của bạn' : !isAvailable ? 'Không khả dụng' : 'Gửi báo giá'}
+            {isOwner ? 'Của bạn' : !isAvailable ? 'Đã đóng' : 'Báo giá'}
           </button>
         )}
       </div>

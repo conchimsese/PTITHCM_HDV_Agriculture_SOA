@@ -121,6 +121,9 @@ public final class AuthDtos {
         public Login { username = normalize(username); }
         @Override public String toString() { return "Login[redacted]"; }
     }
+    public record GoogleAuth(@NotBlank @Size(max=4096) String credential, AccountRole role) {
+        @Override public String toString() { return "GoogleAuth[redacted]"; }
+    }
     public record Refresh(@NotBlank @Size(max=256) String refreshToken) {
         @Override public String toString() { return "Refresh[redacted]"; }
     }

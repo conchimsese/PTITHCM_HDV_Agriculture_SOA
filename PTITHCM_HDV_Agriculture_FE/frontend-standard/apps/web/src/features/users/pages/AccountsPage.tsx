@@ -22,11 +22,7 @@ export function AccountsPage() {
   return (
     <UserLayout admin>
       <header className="user-page-heading">
-        <div>
-          <small>QUẢN TRỊ HỆ THỐNG</small>
-          <h1>Quản lý tài khoản</h1>
-          <p>Theo dõi hồ sơ và trạng thái hoạt động.</p>
-        </div>
+        <h1>Quản lý tài khoản</h1>
         <button
           className="user-primary"
           onClick={() => {

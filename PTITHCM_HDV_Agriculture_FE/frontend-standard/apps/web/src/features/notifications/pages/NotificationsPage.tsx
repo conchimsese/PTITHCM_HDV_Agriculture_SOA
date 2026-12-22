@@ -70,12 +70,9 @@ export function NotificationsPage() {
   return (
     <UserLayout>
       <header className="user-page-heading notification-heading">
-        <div>
-          <small>CẬP NHẬT MỖI NGÀY</small>
-          <h1>
-            Thông báo {count.data && <span className="notification-count">{count.data.count}</span>}
-          </h1>
-        </div>
+        <h1>
+          Thông báo {count.data && <span className="notification-count">{count.data.count}</span>}
+        </h1>
         <div className="notification-header-actions">
           {unreadIdsOnPage.length > 0 && (
             <button
@@ -85,9 +82,7 @@ export function NotificationsPage() {
               onClick={() => markPage.mutate(unreadIdsOnPage)}
             >
               <UiIcon name="check" size={16} />
-              {markPage.isPending
-                ? 'Đang cập nhật…'
-                : `Đánh dấu đã đọc (${unreadIdsOnPage.length})`}
+              {markPage.isPending ? 'Đang lưu…' : `Đọc hết (${unreadIdsOnPage.length})`}
             </button>
           )}
           <button

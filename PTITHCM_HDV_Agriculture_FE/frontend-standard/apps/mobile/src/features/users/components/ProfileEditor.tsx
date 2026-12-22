@@ -6,8 +6,9 @@ import {
   profileUpdateOf,
   type PrivateProfile,
 } from '@agri/contracts';
-import { Action, Field, ui } from '../../../shared/ui/Screen';
+import { Action, Banner, Field, ui } from '../../../shared/ui/Screen';
 import { useSaveProfile } from '../hooks/useUsers';
+
 export function ProfileEditor({
   account,
   targetId,
@@ -18,15 +19,20 @@ export function ProfileEditor({
   const [form, setForm] = useState(() => profileFormOf(account));
   const [error, setError] = useState('');
   const mutation = useSaveProfile(targetId);
-  if (account.role === 'ADMIN')
+
+  if (account.role === 'ADMIN') {
     return (
-      <Text style={ui.subtitle}>
-        Quản trị viên không có hồ sơ Nhà nông / Thương lái để chỉnh sửa.
-      </Text>
+      <View style={ui.card}>
+        <Text style={ui.subtitle}>
+          Quản trị viên không có hồ sơ Nhà nông hoặc Thương lái để chỉnh sửa.
+        </Text>
+      </View>
     );
+  }
+
   return (
     <View style={ui.card}>
-      <Text style={ui.label}>THÔNG TIN LIÊN HỆ</Text>
+      <Text style={ui.sectionTitle}>Thông tin liên hệ</Text>
       {profileFields
         .filter((field) => field.key !== 'buyingArea' || account.role === 'TRADER')
         .map((field) => (
@@ -37,21 +43,20 @@ export function ProfileEditor({
             maxLength={field.max}
             editable={!mutation.isPending}
             keyboardType={field.key === 'phone' ? 'phone-pad' : 'default'}
+            numeric={field.key === 'phone'}
             onChangeText={(value) => {
               mutation.reset();
               setForm({ ...form, [field.key]: value });
             }}
           />
         ))}
-      {(error || mutation.error) && (
-        <Text style={ui.error} accessibilityRole="alert">
-          {error || mutation.error?.message}
-        </Text>
-      )}
-      {mutation.isSuccess && <Text style={ui.success}>Đã lưu hồ sơ.</Text>}
+      {error || mutation.error ? (
+        <Banner message={error || mutation.error?.message || ''} tone="error" />
+      ) : null}
+      {mutation.isSuccess && <Banner message="Đã lưu thay đổi hồ sơ." tone="success" />}
       <Action
         title={mutation.isPending ? 'Đang lưu…' : 'Lưu thay đổi'}
-        disabled={mutation.isPending}
+        busy={mutation.isPending}
         onPress={() => {
           setError('');
           try {

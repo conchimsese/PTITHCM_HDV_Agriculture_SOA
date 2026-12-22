@@ -41,11 +41,11 @@ export function MyListingsPage() {
   const openCount = allListings.filter((i) => i.status === 'OPEN').length;
 
   const statusTabList: { id: ListingStatus | ''; label: string }[] = [
-    { id: '', label: 'Tất cả bài đăng' },
-    { id: 'OPEN', label: 'Đang mở (OPEN)' },
-    { id: 'LOCKED', label: 'Đã nhận cọc (LOCKED)' },
-    { id: 'SOLD', label: 'Đã hoàn tất (SOLD)' },
-    { id: 'CANCELLED', label: 'Đã hủy (CANCELLED)' },
+    { id: '', label: 'Tất cả' },
+    { id: 'OPEN', label: 'Đang mở' },
+    { id: 'LOCKED', label: 'Đã cọc' },
+    { id: 'SOLD', label: 'Đã bán' },
+    { id: 'CANCELLED', label: 'Đã hủy' },
   ];
 
   const openEditModal = (listing: ListingDTO) => {
@@ -103,14 +103,9 @@ export function MyListingsPage() {
     <div className="trading-page my-listings-page">
       {/* Header */}
       <div className="page-header">
-        <div>
-          <h1>Bài đăng của tôi</h1>
-          <p className="page-subtitle">
-            Theo dõi và quản lý các sản phẩm lúa bạn đang chào bán trên sàn giao dịch
-          </p>
-        </div>
+        <h1>Bài đăng của tôi</h1>
         <Link to="/bai-dang/tao-moi" className="header-action-btn primary">
-          + Đăng bài bán lúa mới
+          + Đăng bán
         </Link>
       </div>
 

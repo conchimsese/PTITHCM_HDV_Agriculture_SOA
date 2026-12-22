@@ -93,26 +93,59 @@
 .notification-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 4px 8px;
+  display: grid;
+  gap: 4px;
+}
+.notification-list li {
+  animation: item-enter 200ms var(--ease-out) both;
+}
+.notification-list li:nth-child(1) {
+  animation-delay: 0ms;
+}
+.notification-list li:nth-child(2) {
+  animation-delay: 30ms;
+}
+.notification-list li:nth-child(3) {
+  animation-delay: 55ms;
+}
+.notification-list li:nth-child(4) {
+  animation-delay: 75ms;
+}
+.notification-list li:nth-child(5) {
+  animation-delay: 95ms;
+}
+.notification-detail article {
+  animation: item-enter 200ms var(--ease-out) both;
 }
 .notification-list a {
   display: flex;
-  gap: 15px;
+  gap: 14px;
   text-decoration: none;
-  padding: 20px;
-  border-bottom: 1px solid #edf1eb;
-  border-left: 3px solid transparent;
-  color: #182820;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: var(--v5-ink, #17271e);
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    transform 140ms var(--ease-out);
 }
-.notification-list a:hover {
-  background: #f8faf7;
+.notification-list a:active {
+  transform: scale(0.99);
+}
+@media (hover: hover) and (pointer: fine) {
+  .notification-list a:hover {
+    background: var(--v5-mist, #f6f7f2);
+  }
 }
 .notification-list a.is-unread {
-  background: #f1f7ed;
+  background: #f2f8f3;
+  border-color: #dcebe0;
 }
 .notification-list a[aria-current='page'] {
-  border-left-color: #246b45;
-  background: #e9f2e5;
+  background: #e7f3ea;
+  border-color: #bdd8c5;
 }
 .notification-icon {
   display: grid;
