@@ -24,6 +24,14 @@ const localizedErrors: Record<string, string> = {
   EMAIL_DELIVERY_UNAVAILABLE: 'Không gửi được email xác minh. Vui lòng thử lại sau.',
   SNAPSHOT_INCOMPLETE:
     'Mùa vụ chưa có đủ dữ liệu để đăng bán. Hãy kiểm tra giống lúa, sản lượng và vị trí ruộng.',
+  LISTING_HAS_ACCEPTED_OFFER:
+    'Bài đăng đã có báo giá được chấp nhận nên không thể chỉnh sửa hoặc hủy.',
+  LISTING_NOT_EDITABLE: 'Bài đăng không còn ở trạng thái đang mở nên không thể chỉnh sửa hoặc hủy.',
+  LISTING_NOT_OPEN: 'Bài đăng đã bị hủy hoặc không còn mở nhận báo giá.',
+  LISTING_ALREADY_SOLD: 'Bài đăng đã được bán hoàn tất.',
+  LISTING_ALREADY_EXISTS: 'Thửa ruộng và mùa vụ này đã có một bài đăng đang hoạt động.',
+  LISTING_ALREADY_COMMITTED: 'Bài đăng đã có thương lái đặt cọc.',
+  OFFER_STATE_CONFLICT: 'Trạng thái báo giá đã thay đổi. Vui lòng kiểm tra lại.',
   LISTING_NOT_AVAILABLE:
     'Bài bán lúa này đã có thương lái đặt cọc hoặc không còn mở nhận hợp đồng.',
   OFFER_NOT_ACCEPTED: 'Báo giá chưa được nông dân chấp nhận nên chưa thể lập hợp đồng.',
@@ -58,23 +66,27 @@ type Options<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   formData?: FormData;
-  responseType?: 'blob';
+  responseType?: 'blob' | 'arrayBuffer';
   signal?: AbortSignal;
+  timeoutMs?: number;
   auth?: boolean;
   schema?: z.ZodType<T>;
   idempotencyKey?: string;
 };
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 export function createApiClient(config: {
   baseUrl: string;
   getAccessToken: () => string | undefined;
   refreshAccessToken?: (sentToken: string | undefined) => Promise<string | null>;
   onUnauthorized?: (sentToken: string | undefined) => void;
   fetchImpl?: typeof fetch;
+  timeoutMs?: number;
 }) {
   if (config.baseUrl && !/^https?:\/\/[^?#]+$/.test(config.baseUrl)) {
     throw new Error('Gateway phải là HTTP(S) origin, không chứa query hoặc fragment.');
   }
   const baseUrl = config.baseUrl.replace(/\/$/, '');
+  const defaultTimeoutMs = config.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
   return {
     async request<T = void>(path: string, options: Options<T> = {}): Promise<T> {
       if (!/^\/api\/v1\//.test(path) || path.includes('..') || path.includes('\\')) {
@@ -86,6 +98,27 @@ export function createApiClient(config: {
         if (options.body !== undefined && !options.formData)
           headers['Content-Type'] = 'application/json';
         if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
+
+        const controller = new AbortController();
+        const callerSignal = options.signal;
+        let timedOut = false;
+        const onCallerAbort = () => controller.abort(callerSignal?.reason);
+        if (callerSignal) {
+          if (callerSignal.aborted) {
+            controller.abort(callerSignal.reason);
+          } else {
+            callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+          }
+        }
+        const effectiveTimeoutMs = options.timeoutMs ?? defaultTimeoutMs;
+        const timeoutId =
+          effectiveTimeoutMs > 0 && !callerSignal?.aborted
+            ? setTimeout(() => {
+                timedOut = true;
+                controller.abort();
+              }, effectiveTimeoutMs)
+            : undefined;
+
         try {
           return await (config.fetchImpl ?? fetch)(`${baseUrl}${path}`, {
             method: options.method ?? 'GET',
@@ -93,16 +126,19 @@ export function createApiClient(config: {
             body:
               options.formData ??
               (options.body === undefined ? undefined : JSON.stringify(options.body)),
-            signal: options.signal,
+            signal: controller.signal,
             credentials: 'omit',
           });
         } catch (error) {
-          if (options.signal?.aborted) throw error;
+          if (callerSignal?.aborted && !timedOut) throw error;
           throw new ApiError(
             0,
             'NETWORK_ERROR',
             'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.',
           );
+        } finally {
+          if (timeoutId !== undefined) clearTimeout(timeoutId);
+          if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
         }
       };
 
@@ -127,6 +163,8 @@ export function createApiClient(config: {
       }
       if (response.status === 204 && response.ok) return undefined as T;
       if (response.ok && options.responseType === 'blob') return (await response.blob()) as T;
+      if (response.ok && options.responseType === 'arrayBuffer')
+        return (await response.arrayBuffer()) as T;
       const raw = await response.text();
       let data: unknown;
       try {

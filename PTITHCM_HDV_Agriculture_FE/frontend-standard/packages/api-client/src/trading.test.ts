@@ -313,5 +313,57 @@ describe('Trading Service Contracts & API Adapters (contract.md v1.0.0)', () => 
       expect(init?.body).toBeInstanceOf(FormData);
       expect((init?.headers as Record<string, string>)?.['Content-Type']).toBeUndefined();
     });
+
+    it('uploads multiple images sequentially (one file per request) preserving order', async () => {
+      const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+        const fd = init?.body as FormData;
+        const files = fd.getAll('images') as File[];
+        expect(files).toHaveLength(1);
+        return Response.json(
+          {
+            data: {
+              urls: [`http://localhost:8080/api/v1/listings/media/${files[0].name}`],
+              count: 1,
+            },
+          },
+          { status: 201 },
+        );
+      });
+
+      const api = createTradingApi(
+        createApiClient({
+          baseUrl: '',
+          getAccessToken: () => 'token',
+          fetchImpl,
+        }),
+      );
+
+      const file1 = new File(['a'], '1.jpg', { type: 'image/jpeg' });
+      const file2 = new File(['b'], '2.png', { type: 'image/png' });
+      const file3 = new File(['c'], '3.webp', { type: 'image/webp' });
+      const urls = await api.uploadImages([file1, file2, file3]);
+
+      expect(fetchImpl).toHaveBeenCalledTimes(3);
+      expect(urls).toEqual([
+        'http://localhost:8080/api/v1/listings/media/1.jpg',
+        'http://localhost:8080/api/v1/listings/media/2.png',
+        'http://localhost:8080/api/v1/listings/media/3.webp',
+      ]);
+      expect(fetchImpl.mock.calls[0][0]).toBe('/api/v1/listings/upload');
+    });
+
+    it('rejects empty uploadImages array before calling fetch', async () => {
+      const fetchImpl = vi.fn<typeof fetch>();
+      const api = createTradingApi(
+        createApiClient({
+          baseUrl: '',
+          getAccessToken: () => 'token',
+          fetchImpl,
+        }),
+      );
+
+      await expect(api.uploadImages([])).rejects.toThrow('Cần chọn ít nhất 1 hình ảnh nông sản.');
+      expect(fetchImpl).not.toHaveBeenCalled();
+    });
   });
 });

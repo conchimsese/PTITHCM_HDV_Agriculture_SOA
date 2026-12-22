@@ -20,9 +20,10 @@ export function useUpdateListing() {
   const queryClient = useQueryClient();
   return useMutation<ListingDTO, Error, { listingId: string; payload: UpdateListingRequest }>({
     mutationFn: ({ listingId, payload }) => tradingApi.updateListing(listingId, payload),
-    onSuccess: (_data, variables) => {
+    onSettled: (_data, _error, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['listings'] });
       void queryClient.invalidateQueries({ queryKey: ['listing', variables.listingId] });
+      void queryClient.invalidateQueries({ queryKey: ['offers'] });
     },
   });
 }
@@ -34,9 +35,10 @@ export function useDeleteListing() {
   const queryClient = useQueryClient();
   return useMutation<void, Error, string>({
     mutationFn: (listingId) => tradingApi.deleteListing(listingId),
-    onSuccess: (_data, listingId) => {
+    onSettled: (_data, _error, listingId) => {
       void queryClient.invalidateQueries({ queryKey: ['listings'] });
       void queryClient.invalidateQueries({ queryKey: ['listing', listingId] });
+      void queryClient.invalidateQueries({ queryKey: ['offers'] });
     },
   });
 }

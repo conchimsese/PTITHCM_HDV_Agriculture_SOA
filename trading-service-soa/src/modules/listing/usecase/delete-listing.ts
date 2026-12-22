@@ -1,11 +1,13 @@
+import { AppError } from "@share/app-error";
 import { ICommandHandler } from "@share/interface";
 import { DeleteListingCommand, IListingRepository } from "../interface";
+import { ErrListingNotEditable } from "../model/error";
 import { assertListingMutable } from "./listing-guards";
 
 /**
  * Soft-delete (cancel) listing command handler.
- * Sets listing status to CANCELLED so historical offers remain intact
- * and the (plotId, cropSeasonId) pair becomes available for re-listing.
+ * Sets listing status to CANCELLED atomically after locking the listing row,
+ * ensuring historical offers remain intact and no offer is accepted concurrently.
  */
 export class DeleteListingCmdHandler
   implements ICommandHandler<DeleteListingCommand, void>
@@ -14,8 +16,19 @@ export class DeleteListingCmdHandler
 
   async execute(command: DeleteListingCommand): Promise<void> {
     const { listingId, farmerId } = command;
+    const runTx = <T>(work: (tx: any) => Promise<T>): Promise<T> =>
+      this.repository.runTransaction
+        ? this.repository.runTransaction(work)
+        : work(undefined);
 
-    await assertListingMutable(this.repository, listingId, farmerId);
-    await this.repository.softDelete(listingId);
+    await runTx(async (tx) => {
+      await assertListingMutable(this.repository, listingId, farmerId, tx);
+      const deleted = await this.repository.softDelete(listingId, tx);
+      if (deleted === false) {
+        throw AppError.from(ErrListingNotEditable, 409).withCode(
+          "LISTING_NOT_EDITABLE",
+        );
+      }
+    });
   }
 }

@@ -22,20 +22,32 @@ export class UpdateListingCmdHandler
     const { listingId, farmerId, dto } = command;
 
     const validated = UpdateListingDTOSchema.parse(dto);
-    await assertListingMutable(this.repository, listingId, farmerId);
+    const runTx = <T>(work: (tx: any) => Promise<T>): Promise<T> =>
+      this.repository.runTransaction
+        ? this.repository.runTransaction(work)
+        : work(undefined);
 
-    const updated = await this.repository.update(listingId, {
-      expectedPrice:
-        validated.expectedPrice !== undefined
-          ? formatMoney(validated.expectedPrice)
-          : undefined,
-      description:
-        validated.description === undefined
-          ? undefined
-          : validated.description === null || validated.description.length === 0
-            ? null
-            : validated.description,
-      images: validated.images,
+    const updated = await runTx(async (tx) => {
+      await assertListingMutable(this.repository, listingId, farmerId, tx);
+
+      return await this.repository.update(
+        listingId,
+        {
+          expectedPrice:
+            validated.expectedPrice !== undefined
+              ? formatMoney(validated.expectedPrice)
+              : undefined,
+          description:
+            validated.description === undefined
+              ? undefined
+              : validated.description === null ||
+                  validated.description.length === 0
+                ? null
+                : validated.description,
+          images: validated.images,
+        },
+        tx,
+      );
     });
 
     return toListingResponseDTO(updated);
