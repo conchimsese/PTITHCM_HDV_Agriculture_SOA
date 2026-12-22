@@ -1117,15 +1117,6 @@ export function ContractPage({ embeddedId }: { embeddedId?: string }) {
           <p>{nextActor.detail}</p>
         </div>
 
-        <div className="sim-notice" role="note">
-          <UiIcon name="info" size={18} />
-          <div>
-            <strong>Cọc mô phỏng (môi trường thử):</strong> Khoản cọc 5% trên tổng giá trị hợp đồng
-            chỉ phục vụ mô phỏng kiểm thử; tiền mua lúa thực tế được thanh toán trực tiếp ngoài ứng
-            dụng.
-          </div>
-        </div>
-
         <div className="contract-kpi-grid">
           <div className="contract-kpi-card">
             <small>Tổng giá trị hợp đồng</small>
