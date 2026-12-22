@@ -48,7 +48,10 @@ export function useChatRoom(id: string | undefined) {
     const versions = new Map<string, number>();
     function connect() {
       if (stopped) return;
-      socket = new WebSocket(env.gatewayUrl.replace(/^http/, 'ws').replace(/\/$/, '') + '/ws/chat');
+      const wsBase = env.gatewayUrl
+        ? env.gatewayUrl.replace(/^http/, 'ws').replace(/\/$/, '')
+        : `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`;
+      socket = new WebSocket(`${wsBase}/ws/chat`);
       socket.onopen = () =>
         socket?.send(JSON.stringify({ type: 'CONNECT', authorization: 'Bearer ' + token }));
       socket.onmessage = (frame) => {

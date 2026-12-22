@@ -16,8 +16,11 @@ export async function assertListingMutable(
   repository: IListingRepository,
   listingId: string,
   farmerId: string,
+  tx?: any,
 ): Promise<Listing> {
-  const listing = await repository.getById(listingId);
+  const listing = repository.getByIdForUpdate
+    ? await repository.getByIdForUpdate(listingId, tx)
+    : await repository.getById(listingId, tx);
   if (!listing) {
     throw AppError.from(ErrListingNotFound, 404).withCode("LISTING_NOT_FOUND");
   }
@@ -32,7 +35,7 @@ export async function assertListingMutable(
     );
   }
 
-  const hasAccepted = await repository.hasAcceptedOffer(listingId);
+  const hasAccepted = await repository.hasAcceptedOffer(listingId, tx);
   if (hasAccepted) {
     throw AppError.from(ErrListingHasAcceptedOffer, 409).withCode(
       "LISTING_HAS_ACCEPTED_OFFER",

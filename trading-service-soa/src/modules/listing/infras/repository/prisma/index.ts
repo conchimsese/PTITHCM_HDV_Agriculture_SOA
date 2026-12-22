@@ -9,7 +9,7 @@ import {
   ListingCondDTO,
   ListingStatus,
 } from "@modules/listing/model";
-import { ErrDuplicateActiveListing, ErrListingNotFound } from "@modules/listing/model/error";
+import { ErrDuplicateActiveListing, ErrListingNotEditable, ErrListingNotFound } from "@modules/listing/model/error";
 import { ErrOfferNotAccepted, ErrOfferNotFound } from "@modules/offer/model/error";
 
 interface RawListingRow {
@@ -17,6 +17,26 @@ interface RawListingRow {
   status: ListingStatus;
   winning_contract_id: string | null;
   winning_payment_tracking_id: string | null;
+}
+
+interface RawFullListingRow {
+  listing_id: string;
+  farmer_id: string;
+  plot_id: string;
+  crop_season_id: string;
+  seed_type: string;
+  estimated_yield: string | number;
+  area: string | number;
+  latitude: string | number;
+  longitude: string | number;
+  expected_price: string | number;
+  description: string | null;
+  images: string[] | null;
+  status: ListingStatus;
+  winning_contract_id: string | null;
+  winning_payment_tracking_id: string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
 }
 
 /**
@@ -71,8 +91,9 @@ export class PrismaListingRepository implements IListingRepository {
     return row ? this.toDomain(row) : null;
   }
 
-  async hasAcceptedOffer(listingId: string): Promise<boolean> {
-    const count = await this.prisma.offer.count({
+  async hasAcceptedOffer(listingId: string, tx?: any): Promise<boolean> {
+    const db = tx ?? this.prisma;
+    const count = await db.offer.count({
       where: {
         listingId,
         status: 'ACCEPTED',
@@ -81,12 +102,52 @@ export class PrismaListingRepository implements IListingRepository {
     return count > 0;
   }
 
+  async runTransaction<T>(work: (tx: any) => Promise<T>): Promise<T> {
+    return await this.prisma.$transaction(work);
+  }
+
+  async getByIdForUpdate(listingId: string, tx?: any): Promise<Listing | null> {
+    const db = tx ?? this.prisma;
+    const rows = await db.$queryRaw<RawFullListingRow[]>`
+      SELECT listing_id, farmer_id, plot_id, crop_season_id, seed_type,
+             estimated_yield, area, latitude, longitude, expected_price,
+             description, images, status, winning_contract_id,
+             winning_payment_tracking_id, created_at, updated_at
+      FROM listings
+      WHERE listing_id = ${listingId}::uuid
+      FOR UPDATE
+    `;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      listingId:                row.listing_id,
+      farmerId:                 row.farmer_id,
+      plotId:                   row.plot_id,
+      cropSeasonId:             row.crop_season_id,
+      seedType:                 row.seed_type,
+      estimatedYield:           Number(row.estimated_yield),
+      area:                     Number(row.area),
+      latitude:                 Number(row.latitude),
+      longitude:                Number(row.longitude),
+      expectedPrice:            formatMoney(row.expected_price),
+      description:              row.description ?? null,
+      images:                   Array.isArray(row.images) ? row.images : [],
+      status:                   row.status as ListingStatus,
+      winningContractId:        row.winning_contract_id,
+      winningPaymentTrackingId: row.winning_payment_tracking_id,
+      createdAt:                row.created_at instanceof Date ? row.created_at : new Date(row.created_at),
+      updatedAt:                row.updated_at instanceof Date ? row.updated_at : new Date(row.updated_at),
+    };
+  }
+
   async update(
     listingId: string,
     data: { expectedPrice?: string; description?: string | null; images?: string[] },
+    tx?: any,
   ): Promise<Listing> {
-    const row = await this.prisma.listing.update({
-      where: { listingId },
+    const db = tx ?? this.prisma;
+    const result = await db.listing.updateMany({
+      where: { listingId, status: ListingStatus.OPEN },
       data: {
         ...(data.expectedPrice !== undefined ? { expectedPrice: data.expectedPrice } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
@@ -94,20 +155,33 @@ export class PrismaListingRepository implements IListingRepository {
         updatedAt: new Date(),
       },
     });
+    if (result.count !== 1) {
+      throw AppError.from(ErrListingNotEditable, 409).withCode('LISTING_NOT_EDITABLE');
+    }
+    const row = await db.listing.findUnique({ where: { listingId } });
+    if (!row) {
+      throw AppError.from(ErrListingNotFound, 404).withCode('LISTING_NOT_FOUND');
+    }
     return this.toDomain(row);
   }
 
-  async softDelete(listingId: string): Promise<void> {
-    const now = new Date();
-    await this.prisma.$transaction([
-      this.prisma.listing.update({
-        where: { listingId },
+  async softDelete(listingId: string, tx?: any): Promise<boolean> {
+    const execute = async (db: any): Promise<boolean> => {
+      const now = new Date();
+      const updated = await db.listing.updateMany({
+        where: {
+          listingId,
+          status: ListingStatus.OPEN,
+        },
         data: {
           status: ListingStatus.CANCELLED,
           updatedAt: now,
         },
-      }),
-      this.prisma.offer.updateMany({
+      });
+      if (updated.count !== 1) {
+        return false;
+      }
+      await db.offer.updateMany({
         where: {
           listingId,
           status: 'PENDING',
@@ -116,12 +190,19 @@ export class PrismaListingRepository implements IListingRepository {
           status: 'CANCELLED',
           updatedAt: now,
         },
-      }),
-    ]);
+      });
+      return true;
+    };
+
+    if (tx) {
+      return await execute(tx);
+    }
+    return await this.prisma.$transaction(async (innerTx) => execute(innerTx));
   }
 
-  async getById(listingId: string): Promise<Listing | null> {
-    const row = await this.prisma.listing.findUnique({
+  async getById(listingId: string, tx?: any): Promise<Listing | null> {
+    const db = tx ?? this.prisma;
+    const row = await db.listing.findUnique({
       where: { listingId },
     });
 

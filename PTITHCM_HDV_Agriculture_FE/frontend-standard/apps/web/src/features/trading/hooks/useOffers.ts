@@ -23,10 +23,12 @@ export function useAcceptOffer() {
       return tradingApi.acceptOffer(offerId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['offers'] });
-      queryClient.invalidateQueries({ queryKey: ['listings'] });
-      queryClient.invalidateQueries({ queryKey: ['listing'] });
-      queryClient.invalidateQueries({ queryKey: ['chat'] });
+      void queryClient.invalidateQueries({ queryKey: ['chat'] });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['offers'] });
+      void queryClient.invalidateQueries({ queryKey: ['listings'] });
+      void queryClient.invalidateQueries({ queryKey: ['listing'] });
     },
   });
 }
@@ -41,8 +43,10 @@ export function useRejectOffer() {
     mutationFn: async (offerId: string) => {
       return tradingApi.rejectOffer(offerId);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['offers'] });
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['offers'] });
+      void queryClient.invalidateQueries({ queryKey: ['listings'] });
+      void queryClient.invalidateQueries({ queryKey: ['listing'] });
     },
   });
 }
@@ -57,8 +61,10 @@ export function useCancelOffer() {
     mutationFn: async (offerId: string) => {
       return tradingApi.cancelOffer(offerId);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['offers'] });
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['offers'] });
+      void queryClient.invalidateQueries({ queryKey: ['listings'] });
+      void queryClient.invalidateQueries({ queryKey: ['listing'] });
     },
   });
 }

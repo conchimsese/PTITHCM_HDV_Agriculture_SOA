@@ -1,11 +1,30 @@
 import httpProxy from '@fastify/http-proxy';
-import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { FastifyInstance, FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { EnvConfig } from '../config/env.js';
 
 export interface RouteProxyConfig {
   prefix: string;
   upstream: string;
   ws?: boolean;
+}
+
+/**
+ * Returns true when an incoming Origin header matches the request Host header
+ * (for example React Native Android OkHttp synthesizing `Origin: http://192.168.1.172:8090`
+ * for `ws://192.168.1.172:8090/ws/chat`). Cross-origin browser requests return false.
+ */
+export function isSameHostOrigin(
+  origin: string | undefined,
+  host: string | undefined
+): boolean {
+  if (!origin || !host) return false;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return parsed.host.toLowerCase() === host.trim().toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -60,11 +79,31 @@ export const reverseProxyPlugin: FastifyPluginAsync<ReverseProxyPluginOptions> =
 
   for (const route of routes) {
     if (route.ws) {
+      const wsClientOptions = {
+        rewriteRequestHeaders(
+          headers: Record<string, string | string[] | undefined>,
+          request: FastifyRequest
+        ) {
+          const nextHeaders = { ...headers };
+          if (request.headers.cookie) {
+            nextHeaders.cookie = request.headers.cookie;
+          }
+          // Native clients (e.g. React Native OkHttp) synthesize Origin from the
+          // gateway host/port. Dropping same-host Origin avoids upstream 403 while
+          // preserving cross-origin browser Origin checks in chat-service.
+          if (isSameHostOrigin(request.headers.origin, request.headers.host)) {
+            delete request.headers.origin;
+          }
+          return nextHeaders;
+        },
+      };
+
       await app.register(httpProxy, {
         upstream: route.upstream,
         prefix: route.prefix,
         rewritePrefix: route.prefix,
         websocket: true,
+        wsClientOptions,
       });
     } else {
       await app.register(httpProxy, {

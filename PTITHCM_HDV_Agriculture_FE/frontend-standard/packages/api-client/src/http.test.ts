@@ -54,6 +54,27 @@ describe('Gateway HTTP client', () => {
     await expect(http.request('/api/v1/example', { method: 'DELETE' })).resolves.toBeUndefined();
   });
 
+  it('returns ArrayBuffer bytes when responseType is arrayBuffer', async () => {
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const { http, fetchImpl } = setup(
+      new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/png' } }),
+    );
+    const result = await http.request<ArrayBuffer>('/api/v1/conversations/room/media/img', {
+      responseType: 'arrayBuffer',
+    });
+    expect(result).toBeInstanceOf(ArrayBuffer);
+    expect(new Uint8Array(result)).toEqual(bytes);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'https://gateway.example.test/api/v1/conversations/room/media/img',
+      expect.objectContaining({
+        headers: {
+          Accept: 'application/json',
+          Authorization: 'Bearer memory-access-token',
+        },
+      }),
+    );
+  });
+
   it('preserves backend code and traceId on a state conflict', async () => {
     const { http } = setup(
       Response.json(
@@ -127,6 +148,36 @@ describe('Gateway HTTP client', () => {
     await expect(http.request('/api/v1/example', { signal: controller.signal })).rejects.toBe(
       original,
     );
+  });
+
+  it('aborts hung requests after timeoutMs and reports NETWORK_ERROR', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchImpl = vi.fn<typeof fetch>().mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('Timed out', 'AbortError'));
+            });
+          }),
+      );
+      const http = createApiClient({
+        baseUrl: '',
+        getAccessToken: () => undefined,
+        fetchImpl,
+        timeoutMs: 50,
+      });
+      const promise = http.request('/api/v1/auth/login', { method: 'POST', auth: false, body: {} });
+      const expectation = expect(promise).rejects.toMatchObject({
+        status: 0,
+        code: 'NETWORK_ERROR',
+      });
+      await vi.advanceTimersByTimeAsync(50);
+      await expectation;
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([

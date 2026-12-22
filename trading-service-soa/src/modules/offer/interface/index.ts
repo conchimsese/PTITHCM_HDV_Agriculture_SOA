@@ -14,12 +14,14 @@ import {
 
 export interface IOfferRepository {
   insert(offer: Offer, tx?: any): Promise<void>;
-  getById(offerId: string): Promise<Offer | null>;
+  getById(offerId: string, tx?: any): Promise<Offer | null>;
   updateStatus(offerId: string, status: OfferStatus, tx?: any): Promise<boolean>;
+  updateStatusIfPending?(offerId: string, status: OfferStatus, tx?: any): Promise<boolean>;
   updateDepositAmount(offerId: string, depositAmount: string, tx?: any): Promise<boolean>;
   list(
     cond: OfferCondDTO,
     paging: PagingDTO,
+    tx?: any,
   ): Promise<{ items: Offer[]; total: number }>;
   runTransaction<T>(work: (tx: any) => Promise<T>): Promise<T>;
 }

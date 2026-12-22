@@ -71,15 +71,22 @@ function buildQuery(params: Record<string, unknown>): string {
 
 export const createTradingApi = (http: ApiClient): TradingApi => ({
   async uploadImages(files, signal) {
-    const formData = new FormData();
-    files.forEach((file) => formData.append('images', file));
-    const res = await http.request<{ data: UploadImagesResponse }>('/api/v1/listings/upload', {
-      method: 'POST',
-      formData,
-      signal,
-      schema: singleResponseSchema(uploadImagesResponseSchema),
-    });
-    return res.data.urls;
+    if (files.length === 0) {
+      throw new Error('Cần chọn ít nhất 1 hình ảnh nông sản.');
+    }
+    const uploadedUrls: string[] = [];
+    for (const file of files) {
+      const formData = new FormData();
+      formData.append('images', file);
+      const res = await http.request<{ data: UploadImagesResponse }>('/api/v1/listings/upload', {
+        method: 'POST',
+        formData,
+        signal,
+        schema: singleResponseSchema(uploadImagesResponseSchema),
+      });
+      uploadedUrls.push(...res.data.urls);
+    }
+    return uploadedUrls;
   },
 
   async createListing(payload, idempotencyKey, signal) {

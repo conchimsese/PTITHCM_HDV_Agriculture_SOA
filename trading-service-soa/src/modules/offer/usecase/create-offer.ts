@@ -54,66 +54,71 @@ export class CreateOfferCmdHandler
     // 1. Validate input
     const validatedDto = CreateOfferDTOSchema.parse(dto);
 
-    // 2. Fetch associated listing
-    const listing = await this.listingRepository.getById(validatedDto.listingId);
-    if (!listing) {
-      throw AppError.from(ErrListingNotFound, 404).withCode("NOT_FOUND");
-    }
+    // 2. Lock listing row and atomically validate, persist offer, and emit outbox event
+    return await this.offerRepository.runTransaction(async (tx) => {
+      const listing = this.listingRepository.getByIdForUpdate
+        ? await this.listingRepository.getByIdForUpdate(
+            validatedDto.listingId,
+            tx,
+          )
+        : await this.listingRepository.getById(validatedDto.listingId, tx);
+      if (!listing) {
+        throw AppError.from(ErrListingNotFound, 404).withCode("NOT_FOUND");
+      }
 
-    // 3. Verify listing is OPEN
-    if (listing.status !== ListingStatus.OPEN) {
-      throw AppError.from(ErrListingNotOpen, 409).withCode(
-        "LISTING_NOT_OPEN",
+      // Verify listing is OPEN
+      if (listing.status !== ListingStatus.OPEN) {
+        throw AppError.from(ErrListingNotOpen, 409).withCode(
+          "LISTING_NOT_OPEN",
+        );
+      }
+
+      // Verify trader is not the listing owner
+      if (listing.farmerId === traderId) {
+        throw AppError.from(ErrCannotOfferOwnListing, 400).withCode(
+          "VALIDATION_ERROR",
+        );
+      }
+
+      // Prevent duplicate PENDING offer by the same trader on the same listing
+      const existingPending = await this.offerRepository.list(
+        {
+          listingId: listing.listingId,
+          traderId,
+          status: OfferStatus.PENDING,
+        },
+        { page: 0, size: 1 },
+        tx,
       );
-    }
+      if (existingPending.total > 0) {
+        throw AppError.from(ErrPendingOfferExists, 409).withCode(
+          "PENDING_OFFER_EXISTS",
+        );
+      }
 
-    // 4. Verify trader is not the listing owner
-    if (listing.farmerId === traderId) {
-      throw AppError.from(ErrCannotOfferOwnListing, 400).withCode(
-        "VALIDATION_ERROR",
+      // Build Offer entity
+      const now = new Date();
+      const offeredPrice = formatMoney(
+        validatedDto.offeredPrice ?? listing.expectedPrice,
       );
-    }
-
-    // 4b. Prevent duplicate PENDING offer by the same trader on the same listing
-    const existingPending = await this.offerRepository.list(
-      {
+      const offer: Offer = {
+        offerId: v7(),
         listingId: listing.listingId,
+        farmerId: listing.farmerId,
         traderId,
+        offeredPrice,
+        depositAmount: "0.00",
         status: OfferStatus.PENDING,
-      },
-      { page: 0, size: 1 },
-    );
-    if (existingPending.total > 0) {
-      throw AppError.from(ErrPendingOfferExists, 409).withCode(
-        "PENDING_OFFER_EXISTS",
-      );
-    }
+        createdAt: now,
+        updatedAt: now,
+      };
 
-    // 5. Build Offer entity
-    const now = new Date();
-    const offeredPrice = formatMoney(
-      validatedDto.offeredPrice ?? listing.expectedPrice,
-    );
-    const offer: Offer = {
-      offerId: v7(),
-      listingId: listing.listingId,
-      farmerId: listing.farmerId,
-      traderId,
-      offeredPrice,
-      depositAmount: "0.00",
-      status: OfferStatus.PENDING,
-      createdAt: now,
-      updatedAt: now,
-    };
+      await this.offerRepository.insert(offer, tx);
 
-    // 6. Build OFFER_CREATED event envelope (BA-SOA §8 & §10)
-    const envelope = createOfferCreatedEnvelope(offer);
-
-    // 7. Persist offer and outbox event atomically
-    if (this.outboxRepository) {
-      await this.offerRepository.runTransaction(async (tx) => {
-        await this.offerRepository.insert(offer, tx);
-        await this.outboxRepository!.insert(
+      // Atomically persist OFFER_CREATED event envelope (BA-SOA §8 & §10)
+      if (this.outboxRepository) {
+        const envelope = createOfferCreatedEnvelope(offer);
+        await this.outboxRepository.insert(
           {
             eventId: envelope.eventId,
             eventType: envelope.eventType,
@@ -123,13 +128,10 @@ export class CreateOfferCmdHandler
           },
           tx,
         );
-      });
-    } else {
-      await this.offerRepository.insert(offer);
-    }
+      }
 
-    // 8. Return response DTO
-    return toOfferResponseDTO(offer);
+      return toOfferResponseDTO(offer);
+    });
   }
 }
 

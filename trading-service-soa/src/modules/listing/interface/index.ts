@@ -13,11 +13,17 @@ import {
 
 export interface IListingRepository {
   insert(listing: Listing): Promise<void>;
-  getById(listingId: string): Promise<Listing | null>;
+  getById(listingId: string, tx?: any): Promise<Listing | null>;
+  getByIdForUpdate?(listingId: string, tx?: any): Promise<Listing | null>;
   findActiveByPlotAndSeason(plotId: string, cropSeasonId: string): Promise<Listing | null>;
-  hasAcceptedOffer(listingId: string): Promise<boolean>;
-  update(listingId: string, data: { expectedPrice?: string; description?: string | null; images?: string[] }): Promise<Listing>;
-  softDelete(listingId: string): Promise<void>;
+  hasAcceptedOffer(listingId: string, tx?: any): Promise<boolean>;
+  update(
+    listingId: string,
+    data: { expectedPrice?: string; description?: string | null; images?: string[] },
+    tx?: any,
+  ): Promise<Listing>;
+  softDelete(listingId: string, tx?: any): Promise<boolean | void>;
+  runTransaction?<T>(work: (tx: any) => Promise<T>): Promise<T>;
   list(cond: ListingCondDTO, paging: PagingDTO): Promise<{ items: Listing[]; total: number }>;
 
   /**

@@ -10,8 +10,10 @@
     "lint:fix": "eslint . --fix",
     "prettier": "prettier --check .",
     "prettier:fix": "prettier --write .",
-    "test": "ts-node -r module-alias/register src/modules/listing/usecase/listing.usecase.test.ts && ts-node -r module-alias/register src/share/middleware/auth.test.ts && ts-node -r module-alias/register src/share/repository/repo-prisma.test.ts && ts-node -r module-alias/register src/modules/offer/usecase/offer.usecase.test.ts && ts-node -r module-alias/register src/share/outbox/relay.test.ts && ts-node -r module-alias/register src/modules/offer/usecase/deposit-commit.test.ts && ts-node -r module-alias/register src/modules/event/consumer.test.ts && ts-node -r module-alias/register src/test/e2e/trading-flow.e2e.test.ts",
+    "test": "ts-node -r module-alias/register src/modules/listing/usecase/listing.usecase.test.ts && ts-node -r module-alias/register src/share/middleware/auth.test.ts && ts-node -r module-alias/register src/share/repository/repo-prisma.test.ts && ts-node -r module-alias/register src/modules/offer/usecase/offer.usecase.test.ts && ts-node -r module-alias/register src/modules/offer/usecase/t1-concurrency.test.ts && ts-node -r module-alias/register src/share/db/migrations.test.ts && ts-node -r module-alias/register src/share/outbox/relay.test.ts && ts-node -r module-alias/register src/modules/offer/usecase/deposit-commit.test.ts && ts-node -r module-alias/register src/modules/event/consumer.test.ts && ts-node -r module-alias/register src/test/e2e/trading-flow.e2e.test.ts",
     "test:e2e": "ts-node -r module-alias/register src/test/e2e/trading-flow.e2e.test.ts",
+    "migrate": "ts-node -r module-alias/register src/share/db/run-migrations.ts",
+    "migrate:check-duplicates": "ts-node -r module-alias/register src/share/db/check-duplicates.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio"

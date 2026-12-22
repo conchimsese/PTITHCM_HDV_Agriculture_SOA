@@ -34,8 +34,9 @@ export class PrismaOfferRepository implements IOfferRepository {
     });
   }
 
-  async getById(offerId: string): Promise<Offer | null> {
-    const row = await this.prisma.offer.findUnique({
+  async getById(offerId: string, tx?: any): Promise<Offer | null> {
+    const db = tx ?? this.prisma;
+    const row = await db.offer.findUnique({
       where: { offerId },
     });
 
@@ -58,6 +59,26 @@ export class PrismaOfferRepository implements IOfferRepository {
     });
 
     return result.count > 0;
+  }
+
+  async updateStatusIfPending(
+    offerId: string,
+    status: OfferStatus,
+    tx?: any,
+  ): Promise<boolean> {
+    const db = tx ?? this.prisma;
+    const result = await db.offer.updateMany({
+      where: {
+        offerId,
+        status: 'PENDING',
+      },
+      data: {
+        status: status as PrismaOfferStatus,
+        updatedAt: new Date(),
+      },
+    });
+
+    return result.count === 1;
   }
 
   async updateDepositAmount(
@@ -84,7 +105,9 @@ export class PrismaOfferRepository implements IOfferRepository {
   async list(
     cond: OfferCondDTO,
     paging: PagingDTO,
+    tx?: any,
   ): Promise<{ items: Offer[]; total: number }> {
+    const db = tx ?? this.prisma;
     const where: any = {};
 
     if (cond.listingId) where.listingId = cond.listingId;
@@ -93,7 +116,7 @@ export class PrismaOfferRepository implements IOfferRepository {
     if (cond.status) where.status = cond.status as PrismaOfferStatus;
 
     const [rows, total] = await Promise.all([
-      this.prisma.offer.findMany({
+      db.offer.findMany({
         where,
         skip: paging.page * paging.size,
         take: paging.size,
@@ -102,11 +125,11 @@ export class PrismaOfferRepository implements IOfferRepository {
           { offerId: "desc" },
         ],
       }),
-      this.prisma.offer.count({ where }),
+      db.offer.count({ where }),
     ]);
 
     return {
-      items: rows.map((r) => this.toDomain(r)),
+      items: rows.map((r: PrismaOffer) => this.toDomain(r)),
       total,
     };
   }
