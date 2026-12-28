@@ -46,6 +46,36 @@ export const disputeDecisionSchema = z.object({
   reason: z.string(),
   evidenceRefs: z.array(z.string()).optional(),
 });
+export const decisionReversalSchema = z.object({
+  reversalDecisionId: z.uuid(),
+  originalDecisionId: z.uuid(),
+  disputeId: z.uuid(),
+  adminId: z.uuid(),
+  reason: z.string(),
+  evidenceRefs: z.array(z.string()),
+  createdAt: z.string(),
+});
+export const adminFilingSchema = z.object({
+  disputeId: z.uuid(),
+  adminId: z.uuid(),
+  onBehalfOfAccountId: z.uuid(),
+  verificationNote: z.string(),
+  createdAt: z.string(),
+});
+export const adminOpenDisputeResponseSchema = z.object({
+  disputeId: z.uuid(),
+  contractId: z.uuid(),
+  status: z.string(),
+  depositHold: z.boolean(),
+});
+export const adminCompletionResultSchema = z.object({
+  contractId: z.uuid(),
+  status: z.string(),
+  paymentTrackingId: z.uuid(),
+  depositStatus: z.string(),
+  completedConfirmedAt: z.string().nullable().optional(),
+  disputeId: z.uuid(),
+});
 export const disputeSchema = z.object({
   disputeId: z.uuid(),
   contractId: z.uuid(),
@@ -65,6 +95,8 @@ export const disputeSchema = z.object({
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
   decision: disputeDecisionSchema.nullable().optional(),
+  reversal: decisionReversalSchema.nullable().optional(),
+  adminFiling: adminFilingSchema.nullable().optional(),
 });
 export const adminDisputesPageSchema = z.object({
   items: z.array(disputeSchema),
@@ -95,3 +127,7 @@ export type DepositItem = z.infer<typeof depositSchema>;
 export type DepositStatus = z.infer<typeof depositSchema>['status'];
 export type DisputeItem = z.infer<typeof disputeSchema>;
 export type DisputeEvidenceItem = z.infer<typeof evidenceItemSchema>;
+export type DecisionReversal = z.infer<typeof decisionReversalSchema>;
+export type AdminDisputeFiling = z.infer<typeof adminFilingSchema>;
+export type AdminOpenDisputeResponse = z.infer<typeof adminOpenDisputeResponseSchema>;
+export type AdminCompletionResult = z.infer<typeof adminCompletionResultSchema>;

@@ -76,7 +76,7 @@ const primaryLabels: Record<string, string> = {
   notifications: 'Thông báo',
 };
 
-const sidebarGroups = [
+const defaultSidebarGroups = [
   {
     key: 'farming',
     label: 'Canh tác',
@@ -91,6 +91,19 @@ const sidebarGroups = [
     key: 'account',
     label: 'Hệ thống',
     ids: ['accounts', 'notifications'],
+  },
+] as const;
+
+const adminSidebarGroups = [
+  {
+    key: 'admin-core',
+    label: 'Quản trị',
+    ids: ['dashboard', 'accounts', 'disputes'],
+  },
+  {
+    key: 'admin-monitor',
+    label: 'Giám sát & Hệ thống',
+    ids: ['marketplace', 'notifications'],
   },
 ] as const;
 
@@ -276,7 +289,7 @@ export function WebLayout() {
         )}
         <aside id="workspace-menu" className={menuOpen ? 'workspace-menu open' : 'workspace-menu'}>
           <nav aria-label="Khu vực làm việc">
-            {sidebarGroups.map((group) => {
+            {(role === 'ADMIN' ? adminSidebarGroups : defaultSidebarGroups).map((group) => {
               const groupModules = modules.filter((m) =>
                 (group.ids as readonly string[]).includes(m.id),
               );

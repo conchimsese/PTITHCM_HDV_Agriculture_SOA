@@ -4,7 +4,7 @@ import { colors, radius, shadows, spacing } from '@agri/design-tokens';
 import { modulesForRole, roleLabels, type ModuleId } from '@agri/contracts';
 import { TabGlyph, type TabIconName } from '../../../shared/layouts/MobileTabBar';
 import { PressableCard, Screen, StatusBadge, ui } from '../../../shared/ui/Screen';
-import { formatVND, formatYield } from '../../../shared/utils/formatters';
+import { formatVND, formatYield, shortCode } from '../../../shared/utils/formatters';
 import { useAccounts, useSession } from '../../users/hooks/useUsers';
 import { useUnreadChatCount } from '../../chat/hooks/useChat';
 import { useUnreadCount } from '../../notifications/hooks/useNotifications';
@@ -47,13 +47,19 @@ export function DashboardScreen() {
     Boolean(isFarmer || isTrader),
   );
   const accounts = useAccounts({ page: 0 });
-  const disputes = useAdminDisputes('');
+  const disputes = useAdminDisputes('UNDER_REVIEW');
+  const openDisputes = useAdminDisputes('OPEN');
 
   if (!session?.tokens) return <Redirect href="/" />;
 
   const unreadChat = chatBadge.count;
   const unreadNotif = notifBadge.data?.count ?? 0;
   const roleModules = modulesForRole(session.role).filter((m) => m.id !== 'dashboard');
+  const openDisputeItems = openDisputes.data?.pages.flatMap((p) => p.items) ?? [];
+  const reviewDisputeItems = disputes.data?.pages.flatMap((p) => p.items) ?? [];
+  const priorityDisputes = [...openDisputeItems, ...reviewDisputeItems].slice(0, 3);
+  const openHasMore = Boolean(openDisputes.data?.pages.at(-1)?.nextCursor);
+  const reviewHasMore = Boolean(disputes.data?.pages.at(-1)?.nextCursor);
 
   const kpis: { label: string; value: string; href: string }[] = isFarmer
     ? [
@@ -88,12 +94,16 @@ export function DashboardScreen() {
             href: '/quan-ly-tai-khoan',
           },
           {
-            label: 'Tranh chấp',
-            value: String(disputes.data?.pages.flatMap((p) => p.items).length ?? 0),
+            label: 'Chờ tiếp nhận',
+            value: `${openDisputeItems.length}${openHasMore ? '+' : ''}`,
+            href: '/thanh-toan',
+          },
+          {
+            label: 'Đang xem xét',
+            value: `${reviewDisputeItems.length}${reviewHasMore ? '+' : ''}`,
             href: '/thanh-toan',
           },
           { label: 'Thông báo mới', value: String(unreadNotif), href: '/thong-bao' },
-          { label: 'Hồ sơ', value: 'Admin', href: '/tai-khoan' },
         ];
 
   return (
@@ -121,7 +131,10 @@ export function DashboardScreen() {
         plots.isRefetching ||
         myListings.isRefetching ||
         openMarket.isRefetching ||
-        offers.isRefetching
+        offers.isRefetching ||
+        accounts.isRefetching ||
+        disputes.isRefetching ||
+        openDisputes.isRefetching
       }
       onRefresh={() => {
         void notifBadge.refetch();
@@ -138,6 +151,7 @@ export function DashboardScreen() {
         if (isAdmin) {
           void accounts.refetch();
           void disputes.refetch();
+          void openDisputes.refetch();
         }
       }}
     >
@@ -180,6 +194,41 @@ export function DashboardScreen() {
                 </Text>
               </View>
               <StatusBadge label="Đang mở" tone="success" />
+            </PressableCard>
+          ))}
+        </View>
+      )}
+
+      {isAdmin && priorityDisputes.length > 0 && (
+        <View style={ui.card}>
+          <View style={ui.rowBetween}>
+            <Text style={ui.sectionTitle}>Tranh chấp cần xử lý</Text>
+            <Pressable onPress={() => router.push('/thanh-toan')}>
+              <Text style={styles.linkText}>Xem tất cả →</Text>
+            </Pressable>
+          </View>
+          {priorityDisputes.map((item) => (
+            <PressableCard
+              key={item.disputeId}
+              onPress={() =>
+                router.push({
+                  pathname: '/thanh-toan/tranh-chap/[disputeId]',
+                  params: { disputeId: item.disputeId },
+                })
+              }
+              style={styles.previewRow}
+            >
+              <View style={ui.flex}>
+                <Text style={styles.previewTitle}>TC-{shortCode(item.disputeId)}</Text>
+                <Text style={[ui.caption, ui.tabular]} numberOfLines={1}>
+                  HĐ-{shortCode(item.contractId)} ·{' '}
+                  {item.depositHold ? 'Đang giữ cọc' : 'Không giữ cọc'}
+                </Text>
+              </View>
+              <StatusBadge
+                label={item.status === 'OPEN' ? 'Chờ tiếp nhận' : 'Đang xem xét'}
+                tone={item.status === 'OPEN' ? 'warning' : 'brand'}
+              />
             </PressableCard>
           ))}
         </View>

@@ -11,7 +11,7 @@ import {
 } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError, type DisputeDecisionBody } from '@agri/api-client';
-import type { DepositItem } from '@agri/contracts';
+import type { DepositItem, DisputeItem } from '@agri/contracts';
 import { paymentsApi } from '../../../shared/api/modules';
 import { useAccount } from '../../../shared/hooks/useAccount';
 import { PrivateImage } from '../../../shared/ui/PrivateImage';
@@ -385,92 +385,12 @@ export function PaymentsPage() {
       </div>
 
       {isAdmin ? (
-        <section className="panel">
-          <div
-            className="actions"
-            style={{ justifyContent: 'space-between', marginBottom: '14px' }}
-          >
-            <h2 style={{ margin: 0 }}>Danh sách hồ sơ tranh chấp</h2>
-            <button
-              type="button"
-              className="secondary"
-              disabled={adminDisputes.isFetching}
-              onClick={() => void adminDisputes.refetch()}
-            >
-              Làm mới
-            </button>
-          </div>
-          <div
-            className="actions"
-            style={{ marginBottom: '14px' }}
-            role="tablist"
-            aria-label="Lọc trạng thái tranh chấp"
-          >
-            {[
-              { value: '', label: 'Tất cả' },
-              { value: 'OPEN', label: 'Chờ tiếp nhận' },
-              { value: 'UNDER_REVIEW', label: 'Đang xem xét' },
-              { value: 'RESOLVED', label: 'Đã giải quyết' },
-            ].map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={adminStatus === tab.value}
-                className={adminStatus === tab.value ? '' : 'secondary'}
-                onClick={() => setAdminStatus(tab.value)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {adminDisputes.isPending && <p role="status">Đang tải danh sách tranh chấp…</p>}
-          {adminDisputes.error && (
-            <div className="error" role="alert">
-              <p style={{ margin: '0 0 8px' }}>{adminDisputes.error.message}</p>
-              <button type="button" onClick={() => void adminDisputes.refetch()}>
-                Thử lại
-              </button>
-            </div>
-          )}
-          {adminDisputes.data?.pages[0]?.items.length === 0 && (
-            <p className="muted">Không có hồ sơ tranh chấp nào phù hợp bộ lọc hiện tại.</p>
-          )}
-          {adminDisputes.data?.pages
-            .flatMap((p) => p.items)
-            .map((item) => (
-              <article className="room-link" key={item.disputeId} style={{ display: 'block' }}>
-                <div className="actions" style={{ justifyContent: 'space-between' }}>
-                  <Link to={'/payments/disputes/' + item.disputeId}>
-                    Hồ sơ TC-{item.disputeId.slice(-6).toUpperCase()} ·{' '}
-                    {disputeReasonLabels[item.reasonCode] ?? humanizeSystemText(item.reasonCode)}
-                  </Link>
-                  <span className={`status-pill ${depositStatusTone(item.status)}`}>
-                    {disputeStatusLabels[item.status] ?? item.status}
-                  </span>
-                </div>
-                <p style={{ margin: '6px 0' }}>{item.description}</p>
-                <small className="muted tabular-nums">
-                  Hợp đồng HĐ-{item.contractId.slice(-6).toUpperCase()} ·{' '}
-                  {item.depositHold ? 'Đang giữ cọc mô phỏng' : 'Không giữ cọc'}
-                  {item.outcome
-                    ? ` · Kết quả: ${disputeOutcomeLabels[item.outcome] ?? humanizeSystemText(item.outcome)}`
-                    : ''}
-                </small>
-              </article>
-            ))}
-          {adminDisputes.hasNextPage && (
-            <button
-              type="button"
-              style={{ marginTop: '12px' }}
-              disabled={adminDisputes.isFetchingNextPage}
-              onClick={() => void adminDisputes.fetchNextPage()}
-            >
-              Xem thêm hồ sơ
-            </button>
-          )}
-        </section>
+        <AdminDisputesWorkspace
+          sessionAccountId={session?.accountId}
+          adminStatus={adminStatus}
+          setAdminStatus={setAdminStatus}
+          adminDisputes={adminDisputes}
+        />
       ) : view === 'disputes' ? (
         <DisputeWorkspace deposits={deposits} />
       ) : (
@@ -1461,6 +1381,17 @@ export function DisputePage() {
   const [decisionFormError, setDecisionFormError] = useState('');
   const [statement, setStatement] = useState('');
   const [statementError, setStatementError] = useState('');
+  const [adminEvidenceSource, setAdminEvidenceSource] = useState<'farmer' | 'trader'>('farmer');
+  const [adminEvidenceDesc, setAdminEvidenceDesc] = useState('');
+  const [adminEvidenceError, setAdminEvidenceError] = useState('');
+  const [reversalReason, setReversalReason] = useState('');
+  const [reversalEvidenceIds, setReversalEvidenceIds] = useState<string[]>([]);
+  const [reversalError, setReversalError] = useState('');
+  const [completeOpen, setCompleteOpen] = useState(false);
+  const [completeReason, setCompleteReason] = useState('');
+  const [completeExpectedVersion, setCompleteExpectedVersion] = useState('3');
+  const [completeEvidenceIds, setCompleteEvidenceIds] = useState<string[]>([]);
+  const [completeError, setCompleteError] = useState('');
   const statementRef = useRef<HTMLTextAreaElement>(null);
 
   const query = useQuery({
@@ -1481,11 +1412,22 @@ export function DisputePage() {
   });
 
   const upload = useMutation({
-    mutationFn: (file: File) => paymentsApi.uploadEvidence(disputeId, file),
-    onSuccess: () =>
+    mutationFn: ({
+      file,
+      description,
+      sourceAccountId,
+    }: {
+      file: File;
+      description?: string;
+      sourceAccountId?: string;
+    }) => paymentsApi.uploadEvidence(disputeId, file, description, sourceAccountId),
+    onSuccess: () => {
+      setAdminEvidenceDesc('');
+      setAdminEvidenceError('');
       void cache.invalidateQueries({
         queryKey: ['payments', session?.accountId, 'evidence', disputeId],
-      }),
+      });
+    },
   });
 
   const response = useMutation({
@@ -1515,6 +1457,41 @@ export function DisputePage() {
     },
   });
 
+  const reverseMutation = useMutation({
+    mutationFn: (params: { decisionId: string; reason: string; evidenceRefs: string[] }) =>
+      paymentsApi.reverseDecision(params.decisionId, {
+        reversalDecisionId: crypto.randomUUID(),
+        reason: params.reason,
+        evidenceRefs: params.evidenceRefs,
+      }),
+    onSuccess: () => {
+      setReversalReason('');
+      setReversalEvidenceIds([]);
+      setReversalError('');
+      void cache.invalidateQueries({ queryKey: ['payments', session?.accountId] });
+    },
+  });
+
+  const forceCompleteMutation = useMutation({
+    mutationFn: (params: {
+      contractId: string;
+      reason: string;
+      evidenceRefs: string[];
+      expectedVersion: number;
+    }) =>
+      paymentsApi.adminCompleteContract(params.contractId, {
+        reason: params.reason,
+        evidenceRefs: params.evidenceRefs,
+        expectedVersion: params.expectedVersion,
+      }),
+    onSuccess: () => {
+      setCompleteError('');
+      void cache.invalidateQueries({ queryKey: ['payments', session?.accountId] });
+      void cache.invalidateQueries({ queryKey: ['listings'] });
+      void cache.invalidateQueries({ queryKey: ['listing'] });
+    },
+  });
+
   if (query.isPending) return <p role="status">Đang tải hồ sơ tranh chấp…</p>;
   if (query.error) {
     return (
@@ -1536,6 +1513,17 @@ export function DisputePage() {
   const evidenceItems = evidence.data?.pages.flatMap((p) => p.items) ?? [];
   const canDecide =
     isAdmin && d.status === 'UNDER_REVIEW' && d.assignedAdminId === session?.accountId;
+  const canReviewOrHandover =
+    isAdmin &&
+    (d.status === 'OPEN' ||
+      (d.status === 'UNDER_REVIEW' && d.assignedAdminId !== session?.accountId));
+  const canShowReversalSection =
+    isAdmin && d.status === 'RESOLVED' && Boolean(d.decision) && !d.reversal && (d.decisionVersion ?? 1) === 1;
+  const canForceComplete =
+    isAdmin &&
+    d.status === 'RESOLVED' &&
+    d.outcome === 'NO_VIOLATION' &&
+    d.assignedAdminId === session?.accountId;
   const activeViolations =
     outcome === 'FARMER_VIOLATION'
       ? farmerViolations
@@ -1552,6 +1540,16 @@ export function DisputePage() {
 
   const toggleEvidenceRef = (id: string) => {
     setSelectedEvidenceIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+  const toggleReversalEvidenceRef = (id: string) => {
+    setReversalEvidenceIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+  const toggleCompleteEvidenceRef = (id: string) => {
+    setCompleteEvidenceIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
   };
@@ -1603,6 +1601,46 @@ export function DisputePage() {
           <dd>{disputeReasonLabels[d.reasonCode] ?? humanizeSystemText(d.reasonCode)}</dd>
           <dt>Cọc mô phỏng 5%</dt>
           <dd>{d.depositHold ? 'Tiền cọc mô phỏng đang được giữ chờ xử lý' : 'Không giữ cọc'}</dd>
+          <dt>Quản trị viên phụ trách</dt>
+          <dd>
+            {!d.assignedAdminId
+              ? 'Chưa phân công'
+              : d.assignedAdminId === session?.accountId
+                ? 'Bạn đang phụ trách'
+                : `Admin (${d.assignedAdminId.slice(-6).toUpperCase()})`}
+          </dd>
+          {d.farmerId && (
+            <>
+              <dt>Nông dân</dt>
+              <dd>
+                <Link to={`/nguoi-dung/${d.farmerId}`}>
+                  Xem hồ sơ ({d.farmerId.slice(-6).toUpperCase()})
+                </Link>
+              </dd>
+            </>
+          )}
+          {d.traderId && (
+            <>
+              <dt>Thương lái</dt>
+              <dd>
+                <Link to={`/nguoi-dung/${d.traderId}`}>
+                  Xem hồ sơ ({d.traderId.slice(-6).toUpperCase()})
+                </Link>
+              </dd>
+            </>
+          )}
+          {d.openedBy && (
+            <>
+              <dt>Người mở hồ sơ</dt>
+              <dd>
+                {d.openedBy === d.farmerId
+                  ? 'Nông dân'
+                  : d.openedBy === d.traderId
+                    ? 'Thương lái'
+                    : d.openedBy.slice(-6).toUpperCase()}
+              </dd>
+            </>
+          )}
           {d.responseDueAt && (
             <>
               <dt>Hạn phản hồi</dt>
@@ -1623,6 +1661,17 @@ export function DisputePage() {
           )}
         </dl>
         <p style={{ whiteSpace: 'pre-wrap', marginTop: '14px' }}>{d.description}</p>
+        {d.adminFiling && (
+          <div className="sim-notice" role="note" style={{ marginTop: '12px' }}>
+            <UiIcon name="info" size={18} />
+            <div>
+              <strong>Hồ sơ do Admin mở thay mặt:</strong> Đại diện tài khoản{' '}
+              <code>{d.adminFiling.onBehalfOfAccountId.slice(-6).toUpperCase()}</code> · Ghi nhận{' '}
+              {formatDate(d.adminFiling.createdAt)}. Ghi chú xác minh:{' '}
+              {d.adminFiling.verificationNote}
+            </div>
+          </div>
+        )}
         {d.decision && (
           <div className="success-banner" style={{ marginTop: '12px' }}>
             <strong>
@@ -1632,6 +1681,15 @@ export function DisputePage() {
             {d.decision.reason} · Xử lý cọc:{' '}
             {depositDispositionLabels[d.decision.depositDisposition] ??
               humanizeSystemText(d.decision.depositDisposition)}
+          </div>
+        )}
+        {d.reversal && (
+          <div className="sim-notice" role="note" style={{ marginTop: '12px' }}>
+            <UiIcon name="disputes" size={18} />
+            <div>
+              <strong>Quyết định đã được đảo ngược ({formatDate(d.reversal.createdAt)}):</strong>{' '}
+              {d.reversal.reason} · Căn cứ {d.reversal.evidenceRefs.length} bằng chứng.
+            </div>
           </div>
         )}
       </section>
@@ -1695,7 +1753,7 @@ export function DisputePage() {
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (upload.error) upload.reset();
-                  if (file) upload.mutate(file);
+                  if (file) upload.mutate({ file });
                   e.target.value = '';
                 }}
               />
@@ -1756,13 +1814,92 @@ export function DisputePage() {
             </form>
           </div>
         )}
+        {canDecide && (d.farmerId || d.traderId) && (
+          <div
+            style={{
+              display: 'grid',
+              gap: '12px',
+              marginTop: '16px',
+              paddingTop: '14px',
+              borderTop: '1px solid #dce6dd',
+            }}
+          >
+            <h3 style={{ margin: 0 }}>Admin bổ sung bằng chứng</h3>
+            <label>
+              Nguồn bằng chứng từ bên
+              <select
+                value={adminEvidenceSource}
+                onChange={(e) =>
+                  setAdminEvidenceSource(e.target.value === 'trader' ? 'trader' : 'farmer')
+                }
+              >
+                {d.farmerId && <option value="farmer">Nông dân ({d.farmerId.slice(-6).toUpperCase()})</option>}
+                {d.traderId && <option value="trader">Thương lái ({d.traderId.slice(-6).toUpperCase()})</option>}
+              </select>
+            </label>
+            <label>
+              Mô tả bằng chứng (không bắt buộc)
+              <input
+                value={adminEvidenceDesc}
+                maxLength={500}
+                onChange={(e) => setAdminEvidenceDesc(e.target.value)}
+                placeholder="Ví dụ: Biên bản cân thực tế do nông dân cung cấp"
+              />
+            </label>
+            <label className="file-upload-btn">
+              <UiIcon name="camera" size={18} />
+              <span>
+                {upload.isPending ? 'Đang tải ảnh bằng chứng…' : 'Tải lên ảnh bằng chứng (PNG/JPG/WebP)'}
+              </span>
+              <input
+                className="visually-hidden"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={upload.isPending}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setAdminEvidenceError('');
+                  if (upload.error) upload.reset();
+                  const sourceId = adminEvidenceSource === 'trader' ? d.traderId : d.farmerId;
+                  if (!sourceId) {
+                    setAdminEvidenceError('Không xác định được tài khoản nguồn của bằng chứng.');
+                    e.target.value = '';
+                    return;
+                  }
+                  if (file) {
+                    upload.mutate({
+                      file,
+                      description: adminEvidenceDesc.trim() || undefined,
+                      sourceAccountId: sourceId,
+                    });
+                  }
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {(adminEvidenceError || upload.error) && (
+              <p className="error" role="alert">
+                {adminEvidenceError || humanizeSystemText(upload.error?.message ?? '')}
+              </p>
+            )}
+            {upload.isSuccess && (
+              <p className="success-banner" role="status">
+                Đã bổ sung bằng chứng vào hồ sơ.
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
-      {isAdmin && d.status === 'OPEN' && (
+      {canReviewOrHandover && (
         <section className="panel">
-          <h2>Tiếp nhận xem xét tranh chấp</h2>
+          <h2>
+            {d.status === 'OPEN' ? 'Tiếp nhận xem xét tranh chấp' : 'Nhận bàn giao xem xét hồ sơ'}
+          </h2>
           <p className="muted">
-            Chuyển hồ sơ sang trạng thái Đang xem xét để khóa phân công cho bạn.
+            {d.status === 'OPEN'
+              ? 'Chuyển hồ sơ sang trạng thái Đang xem xét để khóa phân công cho bạn.'
+              : 'Hồ sơ hiện do quản trị viên khác phụ trách. Bạn có thể nhận bàn giao để tiếp tục xem xét.'}
           </p>
           <form
             onSubmit={(e) => {
@@ -1771,7 +1908,7 @@ export function DisputePage() {
             }}
           >
             <label>
-              Ghi chú tiếp nhận
+              Ghi chú {d.status === 'OPEN' ? 'tiếp nhận' : 'bàn giao'}
               <textarea
                 rows={2}
                 required
@@ -1786,7 +1923,11 @@ export function DisputePage() {
               </p>
             )}
             <button disabled={reviewMutation.isPending || !reviewNote.trim()}>
-              {reviewMutation.isPending ? 'Đang tiếp nhận…' : 'Nhận xem xét hồ sơ này'}
+              {reviewMutation.isPending
+                ? 'Đang cập nhật…'
+                : d.status === 'OPEN'
+                  ? 'Nhận xem xét hồ sơ này'
+                  : 'Nhận bàn giao hồ sơ'}
             </button>
           </form>
         </section>
@@ -1973,6 +2114,493 @@ export function DisputePage() {
           </form>
         </section>
       )}
+
+      {canShowReversalSection && d.decision && (
+        <section className="panel">
+          <h2>Đảo ngược quyết định xử lý</h2>
+          {d.decision.adminId === session?.accountId ? (
+            <p className="muted">
+              Cần một quản trị viên độc lập khác thực hiện đảo ngược quyết định do chính bạn ban
+              hành.
+            </p>
+          ) : (
+            <form
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                setReversalError('');
+                if (reversalEvidenceIds.length < 1 || reversalEvidenceIds.length > 20) {
+                  setReversalError('Đảo ngược quyết định yêu cầu chọn từ 1 đến 20 bằng chứng.');
+                  return;
+                }
+                if (!reversalReason.trim()) {
+                  setReversalError('Vui lòng nhập lý do đảo ngược quyết định.');
+                  return;
+                }
+                reverseMutation.mutate({
+                  decisionId: d.decision!.decisionId,
+                  reason: reversalReason.trim(),
+                  evidenceRefs: reversalEvidenceIds,
+                });
+              }}
+            >
+              <p className="muted">
+                Áp dụng khi có bằng chứng mới chứng minh quyết định trước đó chưa phù hợp. Lịch sử
+                quyết định cũ vẫn được lưu giữ.
+              </p>
+              {evidenceItems.length > 0 && (
+                <fieldset
+                  style={{
+                    border: '1px solid #dce6dd',
+                    borderRadius: '12px',
+                    padding: '12px',
+                    margin: '10px 0',
+                  }}
+                >
+                  <legend style={{ fontWeight: 600, padding: '0 6px' }}>
+                    Chọn bằng chứng căn cứ ({reversalEvidenceIds.length} đã chọn)
+                  </legend>
+                  <div style={{ display: 'grid', gap: '8px' }}>
+                    {evidenceItems.map((item) => (
+                      <label
+                        key={item.evidenceId}
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}
+                      >
+                        <input
+                          type="checkbox"
+                          style={{ width: '20px', minHeight: '20px' }}
+                          checked={reversalEvidenceIds.includes(item.evidenceId)}
+                          onChange={() => toggleReversalEvidenceRef(item.evidenceId)}
+                        />
+                        <span>{item.description || 'Ảnh bằng chứng'}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <label>
+                Lý do đảo ngược
+                <textarea
+                  rows={3}
+                  required
+                  maxLength={5000}
+                  value={reversalReason}
+                  onChange={(e) => setReversalReason(e.target.value)}
+                  placeholder="Nêu rõ căn cứ đảo ngược quyết định ban đầu…"
+                />
+              </label>
+              {(reversalError || reverseMutation.error) && (
+                <p className="error" role="alert">
+                  {reversalError || humanizeSystemText(reverseMutation.error?.message ?? '')}
+                </p>
+              )}
+              <button disabled={reverseMutation.isPending}>
+                {reverseMutation.isPending ? 'Đang đảo ngược…' : 'Xác nhận đảo ngược quyết định'}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+
+      {canForceComplete && (
+        <section className="panel">
+          <div className="actions" style={{ justifyContent: 'space-between' }}>
+            <h2 style={{ margin: 0 }}>Hoàn tất hợp đồng thay mặt (sau kết luận không vi phạm)</h2>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setCompleteOpen((open) => !open)}
+            >
+              {completeOpen ? 'Thu gọn' : 'Mở biểu mẫu'}
+            </button>
+          </div>
+          {forceCompleteMutation.isSuccess && forceCompleteMutation.data && (
+            <p className="success-banner" role="status" style={{ marginTop: '12px' }}>
+              Đã hoàn tất hợp đồng HĐ-{forceCompleteMutation.data.contractId.slice(-6).toUpperCase()}{' '}
+              · Trạng thái cọc: {depositStatusLabels[forceCompleteMutation.data.depositStatus] ?? forceCompleteMutation.data.depositStatus}.
+            </p>
+          )}
+          {completeOpen && (
+            <form
+              noValidate
+              style={{ marginTop: '14px' }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                setCompleteError('');
+                const version = Number.parseInt(completeExpectedVersion, 10);
+                if (!Number.isInteger(version) || version < 1) {
+                  setCompleteError('Phiên bản hợp đồng (expectedVersion) phải là số nguyên >= 1.');
+                  return;
+                }
+                if (completeEvidenceIds.length < 1 || completeEvidenceIds.length > 20) {
+                  setCompleteError('Yêu cầu chọn từ 1 đến 20 bằng chứng thuộc hồ sơ tranh chấp.');
+                  return;
+                }
+                if (!completeReason.trim()) {
+                  setCompleteError('Vui lòng nhập lý do hoàn tất hợp đồng.');
+                  return;
+                }
+                forceCompleteMutation.mutate({
+                  contractId: d.contractId,
+                  reason: completeReason.trim(),
+                  evidenceRefs: completeEvidenceIds,
+                  expectedVersion: version,
+                });
+              }}
+            >
+              <label>
+                Phiên bản hợp đồng dự kiến (expectedVersion)
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  required
+                  value={completeExpectedVersion}
+                  onChange={(e) => setCompleteExpectedVersion(e.target.value)}
+                />
+              </label>
+              {evidenceItems.length > 0 && (
+                <fieldset
+                  style={{
+                    border: '1px solid #dce6dd',
+                    borderRadius: '12px',
+                    padding: '12px',
+                    margin: '10px 0',
+                  }}
+                >
+                  <legend style={{ fontWeight: 600, padding: '0 6px' }}>
+                    Chọn bằng chứng xác nhận hoàn tất ({completeEvidenceIds.length} đã chọn)
+                  </legend>
+                  <div style={{ display: 'grid', gap: '8px' }}>
+                    {evidenceItems.map((item) => (
+                      <label
+                        key={item.evidenceId}
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}
+                      >
+                        <input
+                          type="checkbox"
+                          style={{ width: '20px', minHeight: '20px' }}
+                          checked={completeEvidenceIds.includes(item.evidenceId)}
+                          onChange={() => toggleCompleteEvidenceRef(item.evidenceId)}
+                        />
+                        <span>{item.description || 'Ảnh bằng chứng'}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              <label>
+                Lý do hoàn tất hợp đồng
+                <textarea
+                  rows={3}
+                  required
+                  maxLength={5000}
+                  value={completeReason}
+                  onChange={(e) => setCompleteReason(e.target.value)}
+                  placeholder="Nêu căn cứ xác nhận giao dịch đã hoàn tất…"
+                />
+              </label>
+              {(completeError || forceCompleteMutation.error) && (
+                <p className="error" role="alert">
+                  {completeError || humanizeSystemText(forceCompleteMutation.error?.message ?? '')}
+                </p>
+              )}
+              <button disabled={forceCompleteMutation.isPending}>
+                {forceCompleteMutation.isPending
+                  ? 'Đang hoàn tất…'
+                  : 'Xác nhận hoàn tất hợp đồng'}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
     </>
+  );
+}
+
+function AdminDisputesWorkspace({
+  sessionAccountId,
+  adminStatus,
+  setAdminStatus,
+  adminDisputes,
+}: {
+  sessionAccountId?: string;
+  adminStatus: string;
+  setAdminStatus: (next: string) => void;
+  adminDisputes: {
+    isPending: boolean;
+    isFetching: boolean;
+    isFetchingNextPage: boolean;
+    hasNextPage: boolean;
+    error: Error | null;
+    data?: { pages: { items: DisputeItem[] }[] };
+    refetch: () => Promise<unknown>;
+    fetchNextPage: () => Promise<unknown>;
+  };
+}) {
+  const nav = useNavigate();
+  const cache = useQueryClient();
+  const [lookupId, setLookupId] = useState('');
+  const [lookupError, setLookupError] = useState('');
+  const [openFiling, setOpenFiling] = useState(false);
+  const [contractId, setContractId] = useState('');
+  const [onBehalfOfAccountId, setOnBehalfOfAccountId] = useState('');
+  const [reasonCode, setReasonCode] = useState('DELIVERY_ISSUE');
+  const [description, setDescription] = useState('');
+  const [verificationNote, setVerificationNote] = useState('');
+  const [filingError, setFilingError] = useState('');
+
+  const filingMutation = useMutation({
+    mutationFn: () =>
+      paymentsApi.adminOpenDispute(contractId.trim(), {
+        onBehalfOfAccountId: onBehalfOfAccountId.trim(),
+        reasonCode,
+        description: description.trim(),
+        verificationNote: verificationNote.trim(),
+      }),
+    onSuccess: (created) => {
+      setFilingError('');
+      setOpenFiling(false);
+      setContractId('');
+      setOnBehalfOfAccountId('');
+      setDescription('');
+      setVerificationNote('');
+      void cache.invalidateQueries({ queryKey: ['payments', sessionAccountId] });
+      void nav(`/payments/disputes/${created.disputeId}`);
+    },
+  });
+
+  return (
+    <div style={{ display: 'grid', gap: '16px' }}>
+      <section className="panel">
+        <div className="actions" style={{ justifyContent: 'space-between' }}>
+          <h2 style={{ margin: 0 }}>Tra cứu &amp; mở tranh chấp thay mặt</h2>
+          <button
+            type="button"
+            className={openFiling ? 'secondary' : ''}
+            onClick={() => setOpenFiling((open) => !open)}
+          >
+            {openFiling ? 'Đóng biểu mẫu mở hộ' : '+ Mở tranh chấp thay mặt người dùng'}
+          </button>
+        </div>
+        <form
+          style={{ marginTop: '12px' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = lookupId.trim();
+            if (!z.uuid().safeParse(trimmed).success) {
+              setLookupError('Mã hồ sơ tranh chấp phải là UUID hợp lệ.');
+              return;
+            }
+            setLookupError('');
+            void nav(`/payments/disputes/${trimmed}`);
+          }}
+        >
+          <div className="actions" style={{ alignItems: 'end', flexWrap: 'wrap' }}>
+            <label style={{ flex: '1 1 260px', margin: 0 }}>
+              Tra cứu nhanh hồ sơ tranh chấp (UUID)
+              <input
+                value={lookupId}
+                onChange={(e) => {
+                  setLookupId(e.target.value);
+                  if (lookupError) setLookupError('');
+                }}
+                placeholder="Dán mã UUID hồ sơ tranh chấp…"
+              />
+            </label>
+            <button type="submit" className="secondary">
+              Mở hồ sơ
+            </button>
+          </div>
+          {lookupError && (
+            <p className="error" role="alert">
+              {lookupError}
+            </p>
+          )}
+        </form>
+
+        {openFiling && (
+          <form
+            noValidate
+            style={{
+              marginTop: '16px',
+              paddingTop: '14px',
+              borderTop: '1px solid #dce6dd',
+              display: 'grid',
+              gap: '10px',
+            }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setFilingError('');
+              if (!z.uuid().safeParse(contractId.trim()).success) {
+                setFilingError('Mã hợp đồng phải là UUID hợp lệ.');
+                return;
+              }
+              if (!z.uuid().safeParse(onBehalfOfAccountId.trim()).success) {
+                setFilingError('Mã tài khoản người được đại diện phải là UUID hợp lệ.');
+                return;
+              }
+              if (!description.trim() || !verificationNote.trim()) {
+                setFilingError('Vui lòng nhập đầy đủ mô tả tranh chấp và ghi chú xác minh.');
+                return;
+              }
+              filingMutation.mutate();
+            }}
+          >
+            <label>
+              Mã hợp đồng (UUID)
+              <input
+                required
+                value={contractId}
+                onChange={(e) => setContractId(e.target.value)}
+                placeholder="UUID hợp đồng cần mở tranh chấp"
+              />
+            </label>
+            <label>
+              Tài khoản được đại diện (UUID nông dân hoặc thương lái)
+              <input
+                required
+                value={onBehalfOfAccountId}
+                onChange={(e) => setOnBehalfOfAccountId(e.target.value)}
+                placeholder="UUID người yêu cầu mở tranh chấp"
+              />
+            </label>
+            <label>
+              Lý do tranh chấp
+              <select value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
+                {Object.entries(disputeReasonLabels).map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Mô tả chi tiết tranh chấp
+              <textarea
+                rows={3}
+                required
+                maxLength={5000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Tóm tắt sự cố và yêu cầu xử lý…"
+              />
+            </label>
+            <label>
+              Ghi chú xác minh danh tính người yêu cầu
+              <textarea
+                rows={2}
+                required
+                maxLength={5000}
+                value={verificationNote}
+                onChange={(e) => setVerificationNote(e.target.value)}
+                placeholder="Ví dụ: Đã xác minh qua số điện thoại đăng ký lúc 10:30…"
+              />
+            </label>
+            {(filingError || filingMutation.error) && (
+              <p className="error" role="alert">
+                {filingError || humanizeSystemText(filingMutation.error?.message ?? '')}
+              </p>
+            )}
+            <button disabled={filingMutation.isPending}>
+              {filingMutation.isPending ? 'Đang mở hồ sơ…' : 'Tạo hồ sơ tranh chấp thay mặt'}
+            </button>
+          </form>
+        )}
+      </section>
+
+      <section className="panel">
+        <div className="actions" style={{ justifyContent: 'space-between', marginBottom: '14px' }}>
+          <h2 style={{ margin: 0 }}>Danh sách hồ sơ tranh chấp</h2>
+          <button
+            type="button"
+            className="secondary"
+            disabled={adminDisputes.isFetching}
+            onClick={() => void adminDisputes.refetch()}
+          >
+            Làm mới
+          </button>
+        </div>
+        <div
+          className="actions"
+          style={{ marginBottom: '14px', flexWrap: 'wrap' }}
+          role="tablist"
+          aria-label="Lọc trạng thái tranh chấp"
+        >
+          {[
+            { value: '', label: 'Tất cả' },
+            { value: 'OPEN', label: 'Chờ tiếp nhận' },
+            { value: 'UNDER_REVIEW', label: 'Đang xem xét' },
+            { value: 'RESOLVED', label: 'Đã giải quyết' },
+          ].map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={adminStatus === tab.value}
+              className={adminStatus === tab.value ? '' : 'secondary'}
+              onClick={() => setAdminStatus(tab.value)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {adminDisputes.isPending && <p role="status">Đang tải danh sách tranh chấp…</p>}
+        {adminDisputes.error && (
+          <div className="error" role="alert">
+            <p style={{ margin: '0 0 8px' }}>{adminDisputes.error.message}</p>
+            <button type="button" onClick={() => void adminDisputes.refetch()}>
+              Thử lại
+            </button>
+          </div>
+        )}
+        {adminDisputes.data?.pages[0]?.items.length === 0 && (
+          <p className="muted">Không có hồ sơ tranh chấp nào phù hợp bộ lọc hiện tại.</p>
+        )}
+        {adminDisputes.data?.pages
+          .flatMap((p) => p.items)
+          .map((item) => {
+            const assignmentLabel =
+              item.status === 'OPEN'
+                ? 'Chờ tiếp nhận'
+                : item.assignedAdminId === sessionAccountId
+                  ? 'Bạn đang phụ trách'
+                  : 'Admin khác phụ trách';
+            return (
+              <article className="room-link" key={item.disputeId} style={{ display: 'block' }}>
+                <div className="actions" style={{ justifyContent: 'space-between' }}>
+                  <Link to={'/payments/disputes/' + item.disputeId}>
+                    Hồ sơ TC-{item.disputeId.slice(-6).toUpperCase()} ·{' '}
+                    {disputeReasonLabels[item.reasonCode] ?? humanizeSystemText(item.reasonCode)}
+                  </Link>
+                  <span className={`status-pill ${depositStatusTone(item.status)}`}>
+                    {disputeStatusLabels[item.status] ?? item.status}
+                  </span>
+                </div>
+                <p style={{ margin: '6px 0' }}>{item.description}</p>
+                <small className="muted tabular-nums">
+                  Hợp đồng HĐ-{item.contractId.slice(-6).toUpperCase()} ·{' '}
+                  {item.depositHold ? 'Đang giữ cọc mô phỏng' : 'Không giữ cọc'} · {assignmentLabel}
+                  {item.createdAt ? ` · Mở lúc ${formatDate(item.createdAt)}` : ''}
+                  {item.outcome
+                    ? ` · Kết quả: ${disputeOutcomeLabels[item.outcome] ?? humanizeSystemText(item.outcome)}`
+                    : ''}
+                </small>
+              </article>
+            );
+          })}
+        {adminDisputes.hasNextPage && (
+          <button
+            type="button"
+            style={{ marginTop: '12px' }}
+            disabled={adminDisputes.isFetchingNextPage}
+            onClick={() => void adminDisputes.fetchNextPage()}
+          >
+            Xem thêm hồ sơ
+          </button>
+        )}
+      </section>
+    </div>
   );
 }

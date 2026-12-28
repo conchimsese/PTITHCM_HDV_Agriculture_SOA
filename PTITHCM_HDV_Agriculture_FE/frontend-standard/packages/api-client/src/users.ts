@@ -34,7 +34,10 @@ export const createUsersApi = (http: ApiClient) => ({
       schema: publicProfileSchema,
     }),
   accounts: (filters: AccountFilters, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ page: String(filters.page), size: '20' });
+    const params = new URLSearchParams({
+      page: String(filters.page),
+      size: String(filters.size ?? 20),
+    });
     if (filters.role) params.set('role', filters.role);
     if (filters.status) params.set('status', filters.status);
     return http.request(`/api/v1/admin/accounts?${params}`, { signal, schema: accountsPageSchema });

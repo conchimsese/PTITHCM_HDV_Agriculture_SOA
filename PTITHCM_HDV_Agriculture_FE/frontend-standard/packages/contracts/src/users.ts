@@ -55,6 +55,7 @@ export type ProfileUpdate =
   z.infer<typeof farmerProfileSchema> | z.infer<typeof traderProfileSchema>;
 export type AccountFilters = {
   page: number;
+  size?: number;
   role?: z.infer<typeof roleSchema>;
   status?: AccountStatus;
 };

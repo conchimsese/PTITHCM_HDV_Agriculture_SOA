@@ -1,6 +1,9 @@
 import {
+  adminCompletionResultSchema,
   adminDisputesPageSchema,
+  adminOpenDisputeResponseSchema,
   contractSchema,
+  decisionReversalSchema,
   depositSchema,
   depositsSchema,
   disputeSchema,
@@ -25,6 +28,22 @@ export type DisputeDecisionBody = {
   depositDisposition: 'NONE' | 'REFUND_TO_TRADER' | 'FORFEIT_TO_FARMER';
   reason: string;
   evidenceRefs: string[];
+};
+export type AdminOpenDisputeBody = {
+  onBehalfOfAccountId: string;
+  reasonCode: string;
+  description: string;
+  verificationNote: string;
+};
+export type DecisionReversalBody = {
+  reversalDecisionId: string;
+  reason: string;
+  evidenceRefs: string[];
+};
+export type AdminCompleteContractBody = {
+  reason: string;
+  evidenceRefs: string[];
+  expectedVersion: number;
 };
 export const createPaymentsApi = (http: ApiClient) => ({
   contract: (value: string, signal?: AbortSignal) =>
@@ -112,5 +131,23 @@ export const createPaymentsApi = (http: ApiClient) => ({
       idempotencyKey: body.decisionId,
       body,
       schema: disputeSchema,
+    }),
+  adminOpenDispute: (contractId: string, body: AdminOpenDisputeBody) =>
+    http.request(root + '/admin/contracts/' + id(contractId) + '/disputes', {
+      method: 'POST',
+      body,
+      schema: adminOpenDisputeResponseSchema,
+    }),
+  reverseDecision: (decisionId: string, body: DecisionReversalBody) =>
+    http.request(root + '/admin/decisions/' + id(decisionId) + '/reversal', {
+      method: 'POST',
+      body,
+      schema: decisionReversalSchema,
+    }),
+  adminCompleteContract: (contractId: string, body: AdminCompleteContractBody) =>
+    http.request(root + '/admin/contracts/' + id(contractId) + '/complete', {
+      method: 'POST',
+      body,
+      schema: adminCompletionResultSchema,
     }),
 });
