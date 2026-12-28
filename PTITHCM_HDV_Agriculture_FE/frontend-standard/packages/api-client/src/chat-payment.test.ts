@@ -122,4 +122,110 @@ describe('Chat and Payment integration boundary', () => {
       `https://gateway.test/api/v1/payments/deposits/${uuid}`,
     );
   });
+  it('calls admin open dispute, reverse decision, and force-complete endpoints', async () => {
+    const open = setup(
+      Response.json({
+        disputeId: uuid,
+        contractId: uuid,
+        status: 'OPEN',
+        depositHold: true,
+      }),
+    );
+    await expect(
+      open.payments.adminOpenDispute(uuid, {
+        onBehalfOfAccountId: uuid,
+        reasonCode: 'DELIVERY_ISSUE',
+        description: 'Nông dân gọi điện nhờ mở hộ',
+        verificationNote: 'Đã xác minh qua hotline',
+      }),
+    ).resolves.toMatchObject({ disputeId: uuid, status: 'OPEN', depositHold: true });
+    expect(String(open.fetchImpl.mock.calls[0][0])).toBe(
+      `https://gateway.test/api/v1/payments/admin/contracts/${uuid}/disputes`,
+    );
+
+    const reversal = setup(
+      Response.json({
+        reversalDecisionId: uuid,
+        originalDecisionId: uuid,
+        disputeId: uuid,
+        adminId: uuid,
+        reason: 'Bổ sung bằng chứng mới',
+        evidenceRefs: [uuid],
+        createdAt: '2026-12-28T00:00:00Z',
+      }),
+    );
+    await expect(
+      reversal.payments.reverseDecision(uuid, {
+        reversalDecisionId: uuid,
+        reason: 'Bổ sung bằng chứng mới',
+        evidenceRefs: [uuid],
+      }),
+    ).resolves.toMatchObject({ reversalDecisionId: uuid, originalDecisionId: uuid });
+    expect(String(reversal.fetchImpl.mock.calls[0][0])).toBe(
+      `https://gateway.test/api/v1/payments/admin/decisions/${uuid}/reversal`,
+    );
+
+    const complete = setup(
+      Response.json({
+        contractId: uuid,
+        status: 'COMPLETED',
+        paymentTrackingId: uuid,
+        depositStatus: 'RELEASABLE',
+        completedConfirmedAt: '2026-12-28T01:00:00Z',
+        disputeId: uuid,
+      }),
+    );
+    await expect(
+      complete.payments.adminCompleteContract(uuid, {
+        reason: 'Hai bên đã giao nhận xong',
+        evidenceRefs: [uuid],
+        expectedVersion: 3,
+      }),
+    ).resolves.toMatchObject({ status: 'COMPLETED', depositStatus: 'RELEASABLE' });
+    expect(String(complete.fetchImpl.mock.calls[0][0])).toBe(
+      `https://gateway.test/api/v1/payments/admin/contracts/${uuid}/complete`,
+    );
+  });
+  it('parses admin dispute details including reversal and adminFiling metadata', async () => {
+    const { payments } = setup(
+      Response.json({
+        disputeId: uuid,
+        contractId: uuid,
+        farmerId: uuid,
+        traderId: uuid,
+        openedBy: uuid,
+        status: 'RESOLVED',
+        description: 'Sample dispute',
+        reasonCode: 'DELIVERY_ISSUE',
+        depositHold: false,
+        stateVersion: 4,
+        decisionVersion: 2,
+        assignedAdminId: uuid,
+        responseDueAt: null,
+        resolvedAt: '2026-12-28T00:00:00Z',
+        outcome: 'NO_VIOLATION',
+        reversal: {
+          reversalDecisionId: uuid,
+          originalDecisionId: uuid,
+          disputeId: uuid,
+          adminId: uuid,
+          reason: 'Đã đảo ngược',
+          evidenceRefs: [uuid],
+          createdAt: '2026-12-28T01:00:00Z',
+        },
+        adminFiling: {
+          disputeId: uuid,
+          adminId: uuid,
+          onBehalfOfAccountId: uuid,
+          verificationNote: 'Xác minh qua điện thoại',
+          createdAt: '2026-12-27T01:00:00Z',
+        },
+      }),
+    );
+    await expect(payments.dispute(uuid)).resolves.toMatchObject({
+      decisionVersion: 2,
+      reversal: { reason: 'Đã đảo ngược' },
+      adminFiling: { verificationNote: 'Xác minh qua điện thoại' },
+    });
+  });
 });

@@ -5,7 +5,12 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { DisputeDecisionBody } from '@agri/api-client';
+import type {
+  AdminCompleteContractBody,
+  AdminOpenDisputeBody,
+  DecisionReversalBody,
+  DisputeDecisionBody,
+} from '@agri/api-client';
 import { paymentsApi } from '../../../shared/api/runtime';
 import { useSession } from '../../users/hooks/useUsers';
 
@@ -50,14 +55,14 @@ export function useDispute(disputeId: string) {
   });
 }
 
-export function useDisputeEvidence(disputeId: string) {
+export function useDisputeEvidence(disputeId: string, enabled = true) {
   const session = useSession();
   return useInfiniteQuery({
     queryKey: ['payments', session?.accountId, 'dispute', disputeId, 'evidence'],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => paymentsApi.evidenceList(disputeId, pageParam, signal),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: Boolean(session?.tokens && disputeId),
+    enabled: Boolean(session?.tokens && disputeId && enabled),
   });
 }
 
@@ -179,6 +184,33 @@ export function useDecideDispute() {
   return useMutation({
     mutationFn: ({ disputeId, body }: { disputeId: string; body: DisputeDecisionBody }) =>
       paymentsApi.decideDispute(disputeId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAdminOpenDispute() {
+  const invalidate = useInvalidatePayments();
+  return useMutation({
+    mutationFn: ({ contractId, body }: { contractId: string; body: AdminOpenDisputeBody }) =>
+      paymentsApi.adminOpenDispute(contractId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReverseDecision() {
+  const invalidate = useInvalidatePayments();
+  return useMutation({
+    mutationFn: ({ decisionId, body }: { decisionId: string; body: DecisionReversalBody }) =>
+      paymentsApi.reverseDecision(decisionId, body),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAdminCompleteContract() {
+  const invalidate = useInvalidatePayments();
+  return useMutation({
+    mutationFn: ({ contractId, body }: { contractId: string; body: AdminCompleteContractBody }) =>
+      paymentsApi.adminCompleteContract(contractId, body),
     onSuccess: invalidate,
   });
 }

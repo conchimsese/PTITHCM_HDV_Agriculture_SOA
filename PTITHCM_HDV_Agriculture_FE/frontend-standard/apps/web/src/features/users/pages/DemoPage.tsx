@@ -1,5 +1,4 @@
-import { accountStatusLabels, userRoleLabels } from '@agri/contracts';
-import { useAccounts } from '../hooks/useUsers';
+import { AdminDashboard } from '../../admin/AdminDashboard';
 import { useListings } from '../../trading/hooks/useListings';
 import { useOffers } from '../../trading/hooks/useOffers';
 import { formatArea, formatVND, formatYield } from '../../../shared/utils/formatters';
@@ -119,71 +118,6 @@ function TraderDashboard({ accountId, demo }: { accountId: string; demo: boolean
   );
 }
 
-function AdminDashboard({ demo }: { demo: boolean }) {
-  return (
-    <div className="season-dashboard">
-      <div className="season-dashboard-main">
-        <header>
-          <h1>Quản trị</h1>
-        </header>
-        {demo ? (
-          <section className="dash-card">
-            <h2>Quản lý tài khoản</h2>
-            <p>Đăng nhập bằng tài khoản quản trị trên máy chủ để xem và thao tác.</p>
-          </section>
-        ) : (
-          <AccountOverview />
-        )}
-      </div>
-      {!demo && (
-        <aside className="season-dashboard-aside" aria-label="Công việc quản trị">
-          <section className="dash-card">
-            <h2>Hoạt động quản trị</h2>
-            <div className="season-related">
-              <Link to="/quan-ly-tai-khoan">
-                <UiIcon name="accounts" size={18} /> Quản lý tài khoản
-              </Link>
-              <Link to="/payments?view=disputes">
-                <UiIcon name="disputes" size={18} /> Hồ sơ tranh chấp
-              </Link>
-              <Link to="/thong-bao">
-                <UiIcon name="notifications" size={18} /> Thông báo hệ thống
-              </Link>
-            </div>
-          </section>
-        </aside>
-      )}
-    </div>
-  );
-}
-
-function AccountOverview() {
-  const accounts = useAccounts({ page: 0 });
-  return (
-    <section className="dash-card">
-      <h2>Quản lý tài khoản</h2>
-      {accounts.isPending && <p role="status">Đang tải tài khoản…</p>}
-      {accounts.isError && (
-        <p role="alert">
-          Chưa tải được tài khoản. <button onClick={() => void accounts.refetch()}>Thử lại</button>
-        </p>
-      )}
-      {accounts.data && <p>{accounts.data.totalElements} tài khoản</p>}
-      {accounts.data?.items.slice(0, 4).map((account) => (
-        <div className="dashboard-row" key={account.accountId}>
-          <UiIcon name="profile" />
-          <div>
-            <strong>{account.username}</strong>
-            <small>
-              {userRoleLabels[account.role]} · {accountStatusLabels[account.status]}
-            </small>
-          </div>
-        </div>
-      ))}
-      <Link to="/quan-ly-tai-khoan">Mở danh sách tài khoản</Link>
-    </section>
-  );
-}
 const farmingActions = [
   { to: '/nhat-ky', label: 'Ghi việc đã làm', icon: 'journal' },
   { to: '/chi-phi', label: 'Ghi chi phí', icon: 'costs' },
