@@ -79,10 +79,10 @@ function DemoFarmingPage({ page }: { page: 'plots' | 'journal' | 'costs' }) {
           <div className="farm-title-row">
             <h1>
               {page === 'plots'
-                ? 'Ruộng và mùa vụ'
+                ? 'Ruộng & mùa vụ'
                 : page === 'journal'
                   ? 'Nhật ký canh tác'
-                  : 'Chi phí canh tác'}
+                  : 'Chi phí & báo cáo'}
             </h1>
             <span className="dash-mode-badge">Mẫu</span>
           </div>
@@ -91,7 +91,7 @@ function DemoFarmingPage({ page }: { page: 'plots' | 'journal' | 'costs' }) {
           {formOpen
             ? 'Đóng'
             : page === 'plots'
-              ? '+ Thêm ruộng'
+              ? '+ Thêm thửa ruộng'
               : page === 'journal'
                 ? '+ Ghi công việc'
                 : '+ Thêm chi phí'}
@@ -127,7 +127,7 @@ function DemoFarmingPage({ page }: { page: 'plots' | 'journal' | 'costs' }) {
       {formOpen &&
         (page === 'plots' ? (
           <form className="farm-card farm-form" onSubmit={submit}>
-            <h2>Thêm ruộng</h2>
+            <h2>Thêm thửa ruộng</h2>
             <label>
               Tên ruộng
               <input name="name" required maxLength={80} />

@@ -86,32 +86,37 @@ function TraderDashboard({ accountId, demo }: { accountId: string; demo: boolean
           <section className="dash-card kpi-card">
             <small>Nguồn mở hiện tại</small>
             <strong className="kpi-value">{listings.data?.totalElements ?? 0} bài</strong>
-            <Link className="kpi-pill" to="/thi-truong">
+            <Link className="dash-link-btn" to="/thi-truong">
               Khám phá thị trường
             </Link>
           </section>
           <section className="dash-card kpi-card">
             <small>Báo giá đã gửi</small>
             <strong className="kpi-value">{offers.data?.totalElements ?? 0} báo giá</strong>
-            <Link className="kpi-pill" to="/bao-gia">
+            <Link className="dash-link-btn" to="/bao-gia">
               Xem báo giá
             </Link>
           </section>
         </div>
       </div>
       <aside className="season-dashboard-aside" aria-label="Hoạt động thu mua">
-        <section className="dash-card">
-          <h2>Kết nối nhanh</h2>
-          <div className="season-related">
-            <Link to="/chat">
-              <UiIcon name="chat" size={18} /> Tin nhắn trao đổi
-            </Link>
-            {!demo && (
-              <Link to="/payments">
-                <UiIcon name="contracts" size={18} /> Hợp đồng và cọc mô phỏng
-              </Link>
-            )}
+        <section className="dash-card aside-card">
+          <h2>Tóm tắt thu mua</h2>
+          <div className="aside-summary-grid">
+            <div>
+              <small>Nguồn lúa mở</small>
+              <strong className="tabular-nums">{listings.data?.totalElements ?? 0}</strong>
+            </div>
+            <div>
+              <small>Báo giá của tôi</small>
+              <strong className="tabular-nums">{offers.data?.totalElements ?? 0}</strong>
+            </div>
           </div>
+          {!demo && (
+            <Link className="dash-link-btn" to="/payments">
+              Hợp đồng &amp; cọc
+            </Link>
+          )}
         </section>
       </aside>
     </div>
@@ -119,9 +124,9 @@ function TraderDashboard({ accountId, demo }: { accountId: string; demo: boolean
 }
 
 const farmingActions = [
-  { to: '/nhat-ky', label: 'Ghi việc đã làm', icon: 'journal' },
-  { to: '/chi-phi', label: 'Ghi chi phí', icon: 'costs' },
-  { to: '/ruong-vu', label: 'Xem ruộng lúa', icon: 'plots' },
+  { to: '/ruong-vu', label: 'Ruộng & mùa vụ', icon: 'plots' },
+  { to: '/nhat-ky', label: 'Nhật ký canh tác', icon: 'journal' },
+  { to: '/chi-phi', label: 'Chi phí & báo cáo', icon: 'costs' },
   { to: '/bai-dang/tao-moi', label: 'Đăng bán lúa', icon: 'listings' },
 ];
 
@@ -138,19 +143,22 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
     seasons.data?.items.find((item) => item.cropSeasonId === selectedSeasonId) ??
     seasons.data?.items[0];
   const report = useSeasonReport(accountId, season?.cropSeasonId, Boolean(season));
-  const myListings = useListings({ farmerId: accountId, page: 0, size: 5 });
+  const myListings = useListings({ farmerId: accountId, page: 0, size: 50 });
 
   const recentLogs = [...(report.data?.farmingLogs ?? [])]
     .sort((a, b) => b.workDate.localeCompare(a.workDate))
     .slice(0, 3);
-  const openListingsCount =
-    myListings.data?.items.filter((item) => item.status === 'OPEN').length ?? 0;
+  const listingItems = myListings.data?.items ?? [];
+  const openListingsCount = listingItems.filter((item) => item.status === 'OPEN').length;
+  const lockedListingsCount = listingItems.filter((item) => item.status === 'LOCKED').length;
+  const soldListingsCount = listingItems.filter((item) => item.status === 'SOLD').length;
+  const isEmptyState = !plots.isPending && !plots.isError && !plot;
 
   return (
-    <div className="season-dashboard">
+    <div className={isEmptyState ? 'season-dashboard season-dashboard--solo' : 'season-dashboard'}>
       <div className="season-dashboard-main">
         <header>
-          <h1>Tổng quan mùa vụ</h1>
+          <h1>Tổng quan</h1>
         </header>
 
         <section className="dash-card season-hero">
@@ -160,13 +168,15 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
                 <UiIcon name="rice" size={14} />
                 {season?.status
                   ? (seasonStatusLabels[season.status] ?? season.status)
-                  : 'Mùa vụ của bạn'}
+                  : isEmptyState
+                    ? 'Bắt đầu'
+                    : 'Mùa vụ của bạn'}
               </p>
               {plots.isPending ? (
-                <h2>Đang tải thông tin ruộng và mùa vụ…</h2>
+                <h2>Đang tải thông tin ruộng &amp; mùa vụ…</h2>
               ) : plots.isError ? (
                 <>
-                  <h2>Chưa tải được dữ liệu ruộng lúa</h2>
+                  <h2>Chưa tải được dữ liệu ruộng &amp; mùa vụ</h2>
                   <p>{plots.error.message}</p>
                   <div className="season-links">
                     <button
@@ -180,13 +190,14 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
                 </>
               ) : !plot ? (
                 <>
-                  <h2>Chưa có thửa ruộng nào</h2>
+                  <h2>Bạn chưa có thửa ruộng nào</h2>
                   <p>
-                    Tạo thửa ruộng đầu tiên để bắt đầu theo dõi mùa vụ, nhật ký và đăng bán lúa.
+                    Tạo thửa ruộng đầu tiên để bắt đầu quản lý mùa vụ, ghi nhật ký canh tác và đăng
+                    bán lúa.
                   </p>
                   <div className="season-links">
                     <Link className="season-primary" to="/ruong-vu">
-                      Thêm thửa ruộng
+                      + Thêm thửa ruộng
                     </Link>
                   </div>
                 </>
@@ -204,7 +215,7 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
                   </p>
                   <div className="season-links">
                     <Link className="season-primary" to="/ruong-vu">
-                      {season ? 'Quản lý ruộng & mùa vụ' : 'Tạo mùa vụ mới'}
+                      {season ? 'Ruộng & mùa vụ' : '+ Tạo mùa vụ đầu tiên'}
                     </Link>
                     <Link
                       className="season-secondary"
@@ -233,167 +244,207 @@ function LiveFarmerDashboard({ accountId }: { accountId: string }) {
           </div>
         </section>
 
-        <section className="dash-card">
-          <h2>Thao tác nhanh</h2>
-          <div className="season-actions">
-            {farmingActions.map(({ to, label, icon }) => (
-              <Link key={to} to={to}>
-                <UiIcon name={icon} />
-                {label}
+        {isEmptyState ? (
+          <section className="dash-card">
+            <h2>Lộ trình bắt đầu nhanh</h2>
+            <div className="onboarding-steps">
+              <Link className="onboarding-step" to="/ruong-vu">
+                <span className="onboarding-step-num">1</span>
+                <div>
+                  <strong>Thêm thửa ruộng</strong>
+                  <small>Khai báo diện tích, vị trí để theo dõi từng lô đất.</small>
+                </div>
               </Link>
-            ))}
-          </div>
-        </section>
-
-        <div className="kpi-grid">
-          <section className="dash-card kpi-card">
-            <small>Chi phí mùa vụ</small>
-            <strong className="kpi-value">
-              {report.data ? formatVND(Number(report.data.summary.totalCost || 0)) : '—'}
-            </strong>
-            <Link className="kpi-pill" to="/chi-phi">
-              Xem chi phí
-            </Link>
+              <div className="onboarding-step onboarding-step--muted">
+                <span className="onboarding-step-num">2</span>
+                <div>
+                  <strong>Tạo mùa vụ</strong>
+                  <small>Chọn giống lúa, ngày bắt đầu và sản lượng dự kiến.</small>
+                </div>
+              </div>
+              <div className="onboarding-step onboarding-step--muted">
+                <span className="onboarding-step-num">3</span>
+                <div>
+                  <strong>Ghi nhật ký &amp; đăng bán</strong>
+                  <small>Cập nhật công việc, chi phí và kết nối thương lái thu mua.</small>
+                </div>
+              </div>
+            </div>
           </section>
-          <section className="dash-card kpi-card">
-            <small>Đang mở bán</small>
-            <strong className="kpi-value">
-              {myListings.data
-                ? `${openListingsCount} / ${myListings.data.totalElements} bài`
-                : '—'}
-            </strong>
-            <Link className="kpi-pill" to="/bai-dang">
-              Bài đăng
-            </Link>
-          </section>
-        </div>
+        ) : (
+          <>
+            <section className="dash-card">
+              <h2>Thao tác nhanh</h2>
+              <div className="season-actions">
+                {farmingActions.map(({ to, label, icon }) => (
+                  <Link key={to} to={to}>
+                    <UiIcon name={icon} />
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </section>
 
-        <section className="dash-card">
-          <h2>Nhật ký canh tác gần đây</h2>
-          {report.isFetching && <p role="status">Đang tải nhật ký mùa vụ…</p>}
-          {report.isError && (
-            <p role="alert">
-              Chưa tải được báo cáo mùa vụ.{' '}
-              <button type="button" onClick={() => void report.refetch()}>
-                Thử lại
-              </button>
-            </p>
-          )}
-          <div className="season-timeline">
-            {recentLogs.length > 0 ? (
-              recentLogs.map((item) => (
-                <article key={item.logId}>
-                  <strong>
-                    {item.description || workTypeLabels[item.workType] || item.workType}
-                  </strong>
-                  <small className="tabular-nums">
-                    {item.workDate} · {workTypeLabels[item.workType] ?? item.workType} ·{' '}
-                    {plot?.name}
-                  </small>
-                </article>
-              ))
-            ) : (
-              <p>
-                {season
-                  ? 'Chưa có nhật ký canh tác nào cho mùa vụ này.'
-                  : 'Chọn hoặc tạo mùa vụ để bắt đầu ghi nhật ký.'}
-              </p>
-            )}
-          </div>
-          <Link to="/nhat-ky">Xem và ghi nhật ký</Link>
-        </section>
+            <div className="kpi-grid">
+              <section className="dash-card kpi-card">
+                <small>Chi phí mùa vụ</small>
+                <strong className="kpi-value">
+                  {report.data ? formatVND(Number(report.data.summary.totalCost || 0)) : '—'}
+                </strong>
+                <Link className="dash-link-btn" to="/chi-phi">
+                  Xem chi phí
+                </Link>
+              </section>
+              <section className="dash-card kpi-card">
+                <small>Đang mở bán</small>
+                <strong className="kpi-value">
+                  {myListings.data
+                    ? `${openListingsCount} / ${myListings.data.totalElements} bài`
+                    : '—'}
+                </strong>
+                <Link className="dash-link-btn" to="/bai-dang">
+                  Bài đăng của tôi
+                </Link>
+              </section>
+            </div>
+
+            <section className="dash-card">
+              <h2>Nhật ký canh tác gần đây</h2>
+              {report.isFetching && <p role="status">Đang tải nhật ký mùa vụ…</p>}
+              {report.isError && (
+                <p role="alert">
+                  Chưa tải được báo cáo mùa vụ.{' '}
+                  <button type="button" onClick={() => void report.refetch()}>
+                    Thử lại
+                  </button>
+                </p>
+              )}
+              {recentLogs.length > 0 ? (
+                <div className="season-timeline">
+                  {recentLogs.map((item) => (
+                    <article key={item.logId}>
+                      <strong>
+                        {item.description || workTypeLabels[item.workType] || item.workType}
+                      </strong>
+                      <small className="tabular-nums">
+                        {item.workDate} · {workTypeLabels[item.workType] ?? item.workType} ·{' '}
+                        {plot?.name}
+                      </small>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="dash-empty-text">
+                  {season
+                    ? 'Chưa có nhật ký canh tác nào cho mùa vụ này.'
+                    : 'Chọn hoặc tạo mùa vụ để bắt đầu ghi nhật ký.'}
+                </p>
+              )}
+              <Link className="dash-link-btn" to="/nhat-ky">
+                Xem và ghi nhật ký
+              </Link>
+            </section>
+          </>
+        )}
       </div>
 
-      <aside className="season-dashboard-aside" aria-label="Thông tin mùa vụ">
-        <section className="dash-card">
-          <h2>Ruộng đang theo dõi</h2>
-          {plots.data && plots.data.items.length > 0 ? (
-            <div style={{ display: 'grid', gap: '12px' }}>
-              <label className="season-switch">
-                Chọn thửa ruộng
-                <select
-                  value={plot?.plotId ?? ''}
-                  onChange={(event) => {
-                    sessionStorage.setItem(selectedPlotKey, event.target.value);
-                    setSelectedPlotId(event.target.value);
-                    setSelectedSeasonId('');
-                  }}
-                >
-                  {plots.data.items.map((item) => (
-                    <option key={item.plotId} value={item.plotId}>
-                      {item.name} · {item.location}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {seasons.data && seasons.data.items.length > 0 && (
+      {!isEmptyState && (
+        <aside className="season-dashboard-aside" aria-label="Thông tin mùa vụ">
+          <section className="dash-card aside-card">
+            <h2>Ruộng đang theo dõi</h2>
+            {plots.data && plots.data.items.length > 0 ? (
+              <div className="aside-fields">
                 <label className="season-switch">
-                  Mùa vụ
+                  Chọn thửa ruộng
                   <select
-                    value={season?.cropSeasonId ?? ''}
-                    onChange={(event) => setSelectedSeasonId(event.target.value)}
+                    value={plot?.plotId ?? ''}
+                    onChange={(event) => {
+                      sessionStorage.setItem(selectedPlotKey, event.target.value);
+                      setSelectedPlotId(event.target.value);
+                      setSelectedSeasonId('');
+                    }}
                   >
-                    {seasons.data.items.map((item) => (
-                      <option key={item.cropSeasonId} value={item.cropSeasonId}>
-                        {item.seasonName} ({item.cropType})
+                    {plots.data.items.map((item) => (
+                      <option key={item.plotId} value={item.plotId}>
+                        {item.name} · {item.location}
                       </option>
                     ))}
                   </select>
                 </label>
-              )}
-            </div>
-          ) : (
-            <p>Chưa có thửa ruộng được lưu trên máy chủ.</p>
-          )}
-          {report.data && (
-            <div className="season-stats-row">
-              <div>
-                <small>Tổng chi phí</small>
-                <strong className="tabular-nums">
-                  {formatVND(Number(report.data.summary.totalCost || 0))}
-                </strong>
+                {seasons.data && seasons.data.items.length > 0 && (
+                  <label className="season-switch">
+                    Mùa vụ
+                    <select
+                      value={season?.cropSeasonId ?? ''}
+                      onChange={(event) => setSelectedSeasonId(event.target.value)}
+                    >
+                      {seasons.data.items.map((item) => (
+                        <option key={item.cropSeasonId} value={item.cropSeasonId}>
+                          {item.seasonName} ({item.cropType})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
-              {season?.expectedYield != null && (
+            ) : (
+              <p className="dash-empty-text">Bạn chưa có thửa ruộng nào.</p>
+            )}
+            {report.data && (
+              <div className="season-stats-row">
                 <div>
-                  <small>Dự kiến thu</small>
+                  <small>Tổng chi phí</small>
                   <strong className="tabular-nums">
-                    {formatYield(Number(season.expectedYield))}
+                    {formatVND(Number(report.data.summary.totalCost || 0))}
                   </strong>
                 </div>
-              )}
-            </div>
-          )}
-          <Link to="/ruong-vu">Quản lý danh sách ruộng</Link>
-        </section>
+                {season?.expectedYield != null && (
+                  <div>
+                    <small>Dự kiến thu</small>
+                    <strong className="tabular-nums">
+                      {formatYield(Number(season.expectedYield))}
+                    </strong>
+                  </div>
+                )}
+              </div>
+            )}
+            <Link className="dash-link-btn" to="/ruong-vu">
+              Ruộng &amp; mùa vụ
+            </Link>
+          </section>
 
-        <section className="dash-card">
-          <h2>Giao thương của tôi</h2>
-          {myListings.isPending ? (
-            <p role="status">Đang tải bài đăng…</p>
-          ) : myListings.data ? (
-            <p className="tabular-nums">
-              <strong>{myListings.data.totalElements}</strong> bài đăng ({openListingsCount} đang mở
-              nhận báo giá)
-            </p>
-          ) : (
-            <p>Quản lý bài đăng và báo giá từ thương lái.</p>
-          )}
-          <div className="season-related">
-            <Link to="/bai-dang">
-              <UiIcon name="listings" size={16} /> Bài đăng bán lúa
+          <section className="dash-card aside-card">
+            <h2>Tóm tắt bài đăng</h2>
+            {myListings.isPending ? (
+              <p role="status" className="dash-empty-text">
+                Đang tải tóm tắt…
+              </p>
+            ) : (
+              <div className="aside-summary-grid">
+                <div>
+                  <small>Tổng cộng</small>
+                  <strong className="tabular-nums">{myListings.data?.totalElements ?? 0}</strong>
+                </div>
+                <div>
+                  <small>Đang mở</small>
+                  <strong className="tabular-nums">{openListingsCount}</strong>
+                </div>
+                <div>
+                  <small>Đã nhận cọc</small>
+                  <strong className="tabular-nums">{lockedListingsCount}</strong>
+                </div>
+                <div>
+                  <small>Đã bán</small>
+                  <strong className="tabular-nums">{soldListingsCount}</strong>
+                </div>
+              </div>
+            )}
+            <Link className="dash-link-btn" to="/bai-dang">
+              Quản lý bài đăng
             </Link>
-            <Link to="/bao-gia">
-              <UiIcon name="offers" size={16} /> Báo giá đã nhận
-            </Link>
-            <Link to="/chi-phi">
-              <UiIcon name="costs" size={16} /> Chi phí canh tác
-            </Link>
-            <Link to="/payments">
-              <UiIcon name="contracts" size={16} /> Hợp đồng &amp; cọc
-            </Link>
-          </div>
-        </section>
-      </aside>
+          </section>
+        </aside>
+      )}
     </div>
   );
 }
@@ -415,7 +466,7 @@ function DemoFarmerDashboard() {
       <div className="season-dashboard-main">
         <header>
           <div className="dash-title-row">
-            <h1>Tổng quan mùa vụ</h1>
+            <h1>Tổng quan</h1>
             <span className="dash-mode-badge">Demo</span>
           </div>
         </header>
@@ -427,9 +478,7 @@ function DemoFarmerDashboard() {
                 <UiIcon name="rice" size={14} /> Mùa vụ minh họa
               </p>
               <h2>
-                {plot
-                  ? [plot.season || 'Chưa có mùa vụ', plot.name].join(' · ')
-                  : 'Ruộng và mùa vụ'}
+                {plot ? [plot.season || 'Chưa có mùa vụ', plot.name].join(' · ') : 'Ruộng & mùa vụ'}
               </h2>
               {plot && (
                 <p className="tabular-nums">{[plot.crop, plot.area].filter(Boolean).join(' · ')}</p>
@@ -465,41 +514,43 @@ function DemoFarmerDashboard() {
           <section className="dash-card kpi-card">
             <small>Chi phí minh họa</small>
             <strong className="kpi-value">{formatVND(totalDemoCost)}</strong>
-            <Link className="kpi-pill" to="/chi-phi">
+            <Link className="dash-link-btn" to="/chi-phi">
               Xem chi phí
             </Link>
           </section>
           <section className="dash-card kpi-card">
             <small>Nhật ký</small>
             <strong className="kpi-value">{logs.length} mục</strong>
-            <Link className="kpi-pill" to="/nhat-ky">
-              Nhật ký
+            <Link className="dash-link-btn" to="/nhat-ky">
+              Xem nhật ký
             </Link>
           </section>
         </div>
 
         <section className="dash-card">
-          <h2>Nhật ký canh tác</h2>
-          <div className="season-timeline">
-            {logs.length ? (
-              logs.map((item) => (
+          <h2>Nhật ký canh tác gần đây</h2>
+          {logs.length ? (
+            <div className="season-timeline">
+              {logs.map((item) => (
                 <article key={item.id}>
                   <strong>{item.detail}</strong>
                   <small className="tabular-nums">
                     {item.date} · {plot?.name}
                   </small>
                 </article>
-              ))
-            ) : (
-              <p>Chưa có công việc được hiển thị cho mùa vụ này.</p>
-            )}
-          </div>
-          <Link to="/nhat-ky">Xem nhật ký</Link>
+              ))}
+            </div>
+          ) : (
+            <p className="dash-empty-text">Chưa có công việc nào cho mùa vụ này.</p>
+          )}
+          <Link className="dash-link-btn" to="/nhat-ky">
+            Xem và ghi nhật ký
+          </Link>
         </section>
       </div>
 
       <aside className="season-dashboard-aside" aria-label="Thông tin mùa vụ">
-        <section className="dash-card">
+        <section className="dash-card aside-card">
           <h2>Ruộng đang theo dõi</h2>
           <label className="season-switch">
             Ruộng đang chọn
@@ -517,19 +568,26 @@ function DemoFarmerDashboard() {
               ))}
             </select>
           </label>
-          <p>{plot?.season || 'Chọn ruộng để xem mùa vụ.'}</p>
-          <Link to="/ruong-vu">Xem danh sách ruộng</Link>
+          <p className="dash-empty-text">{plot?.season || 'Chọn ruộng để xem mùa vụ.'}</p>
+          <Link className="dash-link-btn" to="/ruong-vu">
+            Ruộng &amp; mùa vụ
+          </Link>
         </section>
-        <section className="dash-card">
-          <h2>Công việc liên quan</h2>
-          <div className="season-related">
-            <Link to="/chi-phi">
-              <UiIcon name="costs" size={16} /> Chi phí canh tác
-            </Link>
-            <Link to="/bai-dang">
-              <UiIcon name="listings" size={16} /> Bài đăng bán lúa
-            </Link>
+        <section className="dash-card aside-card">
+          <h2>Tóm tắt minh họa</h2>
+          <div className="aside-summary-grid">
+            <div>
+              <small>Số thửa ruộng</small>
+              <strong className="tabular-nums">{data.plots.length}</strong>
+            </div>
+            <div>
+              <small>Ghi chép</small>
+              <strong className="tabular-nums">{logs.length}</strong>
+            </div>
           </div>
+          <Link className="dash-link-btn" to="/bai-dang">
+            Bài đăng của tôi
+          </Link>
         </section>
       </aside>
     </div>
