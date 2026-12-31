@@ -35,9 +35,7 @@ export function registrationRequest(form: RegistrationForm): RegisterRequest {
     !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/s.test(form.password) ||
     new TextEncoder().encode(form.password).length > 72
   )
-    throw new Error(
-      'Mật khẩu cần 8 ký tự trở lên, có chữ hoa, chữ thường, số, ký tự đặc biệt và tối đa 72 byte.',
-    );
+    throw new Error('Mật khẩu cần 8 ký tự trở lên, có chữ hoa, chữ thường, số và ký tự đặc biệt.');
   if (form.password !== form.confirmPassword) throw new Error('Mật khẩu nhập lại chưa khớp.');
   const verificationChannel: VerificationChannel =
     phone && rawEmail ? (form.verificationChannel ?? 'SMS') : phone ? 'SMS' : 'EMAIL';

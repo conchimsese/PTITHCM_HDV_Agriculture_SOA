@@ -133,9 +133,7 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
         !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/s.test(password) ||
         new TextEncoder().encode(password).length > 72
       ) {
-        showError(
-          'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt và tối đa 72 byte.',
-        );
+        showError('Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.');
         return;
       }
       if (password !== String(form.get('confirmPassword') ?? '')) {
@@ -293,7 +291,7 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                         <input
                           name="identifier"
                           autoComplete="username"
-                          placeholder="SĐT, tên đăng nhập hoặc email"
+                          placeholder="SĐT hoặc Email"
                           maxLength={254}
                           value={loginIdentifier}
                           onChange={(event) => setLoginIdentifier(event.target.value)}
@@ -473,7 +471,7 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                           </label>
                         </div>
                         <label className="form-field">
-                          Họ tên / Doanh nghiệp
+                          Họ tên
                           <div className="input-with-icon">
                             <input
                               name="name"
@@ -494,7 +492,6 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                               name="phone"
                               type="tel"
                               autoComplete="tel"
-                              placeholder="0912 345 678"
                               maxLength={20}
                               value={phoneInput}
                               onChange={(event) => setPhoneInput(event.target.value)}
@@ -506,14 +503,12 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                               name="email"
                               type="email"
                               autoComplete="email"
-                              placeholder="ban@gmail.com"
                               maxLength={254}
                               value={emailInput}
                               onChange={(event) => setEmailInput(event.target.value)}
                             />
                           </label>
                         </div>
-                        <p className="field-hint">Nhập SĐT hoặc email để nhận mã OTP.</p>
                         {hasValidPhone && hasValidEmail && (
                           <div
                             className="role-options role-options-compact"
@@ -650,7 +645,6 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
               <span>Ruộng Lúa Việt</span>
             </div>
             <h1>Xin chào!</h1>
-            <p className="toggle-subtitle">Gieo kết nối · Gặt thành công cùng nông nghiệp Việt.</p>
             <p className="toggle-prompt">Bạn chưa có tài khoản?</p>
             <button
               type="button"
@@ -674,9 +668,6 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
               <span>Ruộng Lúa Việt</span>
             </div>
             <h1>Chào mừng trở lại!</h1>
-            <p className="toggle-subtitle">
-              Kết nối trực tiếp nhà nông và thương lái, minh bạch từng mùa vụ.
-            </p>
             <p className="toggle-prompt">Bạn đã có tài khoản?</p>
             <button
               type="button"
@@ -728,7 +719,6 @@ function ForgotPasswordModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [errorKey, setErrorKey] = useState(0);
-  const [notice, setNotice] = useState('');
   const [cooldown, setCooldown] = useState(0);
 
   if (wasOpen !== open) {
@@ -741,7 +731,6 @@ function ForgotPasswordModal({
       setConfirmPassword('');
       setShowPw(false);
       setError('');
-      setNotice('');
       setCooldown(0);
     }
   }
@@ -770,16 +759,12 @@ function ForgotPasswordModal({
     const normalized = isPhone(raw) ? normalizePhone(raw) : raw.toLowerCase();
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await authApi.forgotPassword(normalized);
       setDestination(normalized);
       setStep('reset');
       setOtp('');
       setCooldown(60);
-      setNotice(
-        'Nếu tài khoản tồn tại và đang hoạt động, mã OTP 6 số đã được gửi (hiệu lực 10 phút).',
-      );
     } catch (reason) {
       showError(messageOf(reason));
     } finally {
@@ -791,7 +776,6 @@ function ForgotPasswordModal({
     event.preventDefault();
     if (busy) return;
     setError('');
-    setNotice('');
     if (!/^[0-9]{6}$/.test(otp)) {
       showError('Vui lòng nhập đủ 6 chữ số OTP.');
       return;
@@ -800,9 +784,7 @@ function ForgotPasswordModal({
       !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/s.test(newPassword) ||
       new TextEncoder().encode(newPassword).length > 72
     ) {
-      showError(
-        'Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt và tối đa 72 byte.',
-      );
+      showError('Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -836,11 +818,6 @@ function ForgotPasswordModal({
           <h3 id="forgot-password-title" className="auth-modal-title">
             {step === 'request' ? 'Quên mật khẩu' : 'Đặt lại mật khẩu'}
           </h3>
-          <p className="auth-modal-subtitle">
-            {step === 'request'
-              ? 'Nhập SĐT hoặc email đã đăng ký để nhận mã OTP 6 số.'
-              : 'Nhập mã xác minh và tạo mật khẩu mới cho tài khoản.'}
-          </p>
         </div>
         <button
           type="button"
@@ -858,22 +835,16 @@ function ForgotPasswordModal({
           {error}
         </div>
       )}
-      {notice && (
-        <div className="alert alert-success" role="status">
-          {notice}
-        </div>
-      )}
 
       {step === 'request' ? (
         <form onSubmit={(event) => void requestOtp(event)}>
           <fieldset disabled={busy}>
             <label className="form-field">
-              SĐT, email hoặc tên đăng nhập
+              SĐT hoặc Email đăng ký tài khoản
               <div className="input-with-icon">
                 <input
                   name="resetDestination"
                   autoComplete="username"
-                  placeholder="0912345678 hoặc ban@gmail.com"
                   maxLength={254}
                   value={destination}
                   onChange={(event) => setDestination(event.target.value)}
@@ -894,20 +865,6 @@ function ForgotPasswordModal({
       ) : (
         <form onSubmit={(event) => void submitReset(event)}>
           <fieldset disabled={busy}>
-            <div className="forgot-dest-bar">
-              <span>{destination}</span>
-              <button
-                type="button"
-                className="forgot-password-link"
-                onClick={() => {
-                  setStep('request');
-                  setError('');
-                  setNotice('');
-                }}
-              >
-                Đổi tài khoản
-              </button>
-            </div>
             <div className="otp-field">
               <label htmlFor="reset-otp-input" className="otp-label">
                 Mã OTP (6 chữ số)

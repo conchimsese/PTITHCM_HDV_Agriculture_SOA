@@ -281,9 +281,6 @@ export function AuthScreen() {
           setForgotStep('reset');
           setForgotOtp('');
           setCooldown(60);
-          setNotice(
-            'Nếu tài khoản tồn tại và đang hoạt động, mã OTP 6 số đã được gửi (hiệu lực 10 phút).',
-          );
         } else {
           if (!/^[0-9]{6}$/.test(forgotOtp)) throw new Error('Vui lòng nhập đủ 6 chữ số OTP.');
           if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/s.test(forgotPassword)) {
@@ -361,10 +358,8 @@ export function AuthScreen() {
       subtitle={
         mode === 'verify'
           ? 'Nhập mã 6 số gửi qua SMS hoặc email.'
-          : mode === 'forgot'
-            ? forgotStep === 'request'
-              ? 'Nhập SĐT hoặc email đã đăng ký để nhận mã OTP 6 số.'
-              : `Mã 6 số gửi đến ${forgotDest}`
+          : mode === 'forgot' && forgotStep === 'reset'
+            ? `Mã 6 số gửi đến ${forgotDest}`
             : undefined
       }
       backLabel={mode === 'verify' || mode === 'forgot' ? 'Đăng nhập' : undefined}
@@ -390,8 +385,7 @@ export function AuthScreen() {
           {mode === 'forgot' ? (
             forgotStep === 'request' ? (
               <Field
-                label="SĐT hoặc email"
-                placeholder="0912345678 hoặc ban@gmail.com"
+                label="SĐT hoặc Email đăng ký tài khoản"
                 autoCapitalize="none"
                 autoCorrect={false}
                 value={forgotDest}
@@ -477,7 +471,6 @@ export function AuthScreen() {
                   />
                   <Field
                     label="SĐT"
-                    placeholder="0912345678"
                     keyboardType="phone-pad"
                     numeric
                     value={form.phone}
@@ -491,9 +484,7 @@ export function AuthScreen() {
               {mode !== 'login' ? (
                 <Field
                   label={mode === 'verify' ? 'SĐT hoặc email' : 'Email'}
-                  placeholder={
-                    mode === 'verify' ? '0912345678 hoặc ban@gmail.com' : 'ban@gmail.com'
-                  }
+                  placeholder={mode === 'verify' ? '0912345678 hoặc ban@gmail.com' : undefined}
                   keyboardType={mode === 'verify' ? 'default' : 'email-address'}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -505,7 +496,7 @@ export function AuthScreen() {
               ) : (
                 <Field
                   label="Tài khoản"
-                  placeholder="SĐT, tên đăng nhập hoặc email"
+                  placeholder="SĐT hoặc Email"
                   autoCapitalize="none"
                   autoCorrect={false}
                   value={identifier}
@@ -617,25 +608,12 @@ export function AuthScreen() {
             />
           ) : mode === 'forgot' ? (
             forgotStep === 'reset' ? (
-              <>
-                <Action
-                  title={cooldown ? `Gửi lại (${cooldown}s)` : 'Gửi lại OTP'}
-                  secondary
-                  disabled={busy || cooldown > 0}
-                  onPress={() => void resend()}
-                />
-                <Action
-                  title="Đổi SĐT hoặc email"
-                  ghost
-                  compact
-                  disabled={busy}
-                  onPress={() => {
-                    setForgotStep('request');
-                    setError('');
-                    setNotice('');
-                  }}
-                />
-              </>
+              <Action
+                title={cooldown ? `Gửi lại (${cooldown}s)` : 'Gửi lại OTP'}
+                secondary
+                disabled={busy || cooldown > 0}
+                onPress={() => void resend()}
+              />
             ) : null
           ) : (
             <Action
