@@ -35,6 +35,16 @@ function setCachedDataUri(key: string, value: string): void {
   dataUriCache.set(key, value);
 }
 
+export function seedAuthenticatedImageCache(
+  accountId: string,
+  path: string,
+  dataUri: string,
+): void {
+  const apiPath = extractGatewayApiPath(path);
+  if (!apiPath || !accountId) return;
+  setCachedDataUri(`${accountId}:${apiPath}`, dataUri);
+}
+
 export interface AuthenticatedImageProps {
   path: string;
   style?: StyleProp<ImageStyle>;

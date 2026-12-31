@@ -1,11 +1,12 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createUsersApi, getSession, subscribeSession, setSession } from '@agri/api-client';
-import type {
-  AccountFilters,
-  AccountStatus,
-  ProfileUpdate,
-  RegisterRequest,
+import {
+  userMediaPath,
+  type AccountFilters,
+  type AccountStatus,
+  type ProfileUpdate,
+  type RegisterRequest,
 } from '@agri/contracts';
 import { http, authApi, queryClient } from '../../../shared/api/runtime';
 
@@ -18,6 +19,29 @@ export function useMyProfile() {
     enabled: Boolean(session?.tokens),
     queryFn: ({ signal }) => usersApi.me(signal),
   });
+}
+export function useAvatarUrl(path: string | null | undefined) {
+  const session = useSession();
+  const validPath = userMediaPath(path);
+  const query = useQuery({
+    queryKey: ['users', session?.accountId, 'avatar-blob', validPath],
+    enabled: Boolean(session?.tokens && validPath),
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) => usersApi.avatar(validPath!, signal),
+  });
+  const [objectUrl, setObjectUrl] = useState('');
+  useEffect(() => {
+    if (!query.data || !validPath) {
+      setObjectUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(query.data);
+    setObjectUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [query.data, validPath]);
+  return { url: validPath ? objectUrl : '', error: query.error };
 }
 export function useSaveProfile(targetId?: string) {
   const session = useSession();

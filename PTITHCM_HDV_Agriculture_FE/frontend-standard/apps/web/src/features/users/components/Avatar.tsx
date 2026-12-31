@@ -1,6 +1,56 @@
-import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { usersApi, useSession } from '../hooks/useUsers';
+import { userMediaPath, type PrivateProfile } from '@agri/contracts';
+import { useAvatarUrl, usersApi, useSession } from '../hooks/useUsers';
+
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const AVATAR_SIZE = 512;
+
+async function cropAvatarToSquare(file: File): Promise<File> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('decode failed'));
+      el.src = objectUrl;
+    });
+    const width = img.naturalWidth;
+    const height = img.naturalHeight;
+    if (width <= 0 || height <= 0) return file;
+
+    const side = Math.min(width, height);
+    const sx = Math.round((width - side) / 2);
+    const sy = height > width ? Math.round((height - side) * 0.25) : 0;
+    const outSize = Math.min(side, AVATAR_SIZE);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = outSize;
+    canvas.height = outSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    const outMime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    if (outMime === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outSize, outSize);
+    }
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, outSize, outSize);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, outMime, outMime === 'image/jpeg' ? 0.9 : undefined),
+    );
+    if (!blob || blob.size > MAX_AVATAR_BYTES) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'avatar';
+    const ext = outMime === 'image/png' ? '.png' : '.jpg';
+    return new File([blob], `${baseName}${ext}`, { type: outMime });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function Avatar({
   path,
   name,
@@ -11,53 +61,47 @@ export function Avatar({
   editable?: boolean;
 }) {
   const session = useSession();
-  const [image, setImage] = useState('');
-  const [error, setError] = useState('');
   const client = useQueryClient();
+  const avatar = useAvatarUrl(path);
   const upload = useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: async (file: File) => {
       if (
         !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-        file.size > 5 * 1024 * 1024
+        file.size > MAX_AVATAR_BYTES
       )
         throw new Error('Chọn ảnh JPEG, PNG hoặc WebP, tối đa 5 MiB.');
+      const prepared = await cropAvatarToSquare(file);
       const data = new FormData();
-      data.append('file', file);
-      return usersApi.uploadAvatar(data);
+      data.append('file', prepared);
+      const uploaded = await usersApi.uploadAvatar(data);
+      return { uploaded, blob: prepared };
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ['users', session?.accountId] }),
-  });
-  useEffect(() => {
-    setImage('');
-    setError('');
-    if (!path) return;
-    const controller = new AbortController();
-    let objectUrl = '';
-    void usersApi
-      .avatar(path, controller.signal)
-      .then((blob) => {
-        if (!controller.signal.aborted) {
-          objectUrl = URL.createObjectURL(blob);
-          setImage(objectUrl);
+    onSuccess: ({ uploaded, blob }) => {
+      const accountId = session?.accountId;
+      if (!accountId) return;
+      const nextPath = userMediaPath(uploaded.avatarUrl);
+      if (nextPath) {
+        client.setQueryData(['users', accountId, 'avatar-blob', nextPath], blob);
+      }
+      client.setQueryData<PrivateProfile>(['users', accountId, 'me'], (prev) => {
+        if (!prev) return prev;
+        if (prev.role === 'FARMER') {
+          return { ...prev, profile: { ...prev.profile, avatarUrl: uploaded.avatarUrl } };
         }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError('Không tải được ảnh đại diện.');
+        if (prev.role === 'TRADER') {
+          return { ...prev, profile: { ...prev.profile, avatarUrl: uploaded.avatarUrl } };
+        }
+        return prev;
       });
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [path, session?.accountId]);
+      void client.invalidateQueries({ queryKey: ['users', accountId, 'me'] });
+      void client.invalidateQueries({ queryKey: ['users', accountId, 'public'] });
+    },
+  });
   return (
     <div>
       <div className="user-avatar">
-        {image ? (
-          <img
-            src={image}
-            alt={`Ảnh đại diện ${name}`}
-            style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }}
-          />
+        {avatar.url ? (
+          <img src={avatar.url} alt={`Ảnh đại diện ${name}`} className="user-avatar-img" />
         ) : (
           name.slice(0, 1)
         )}
@@ -78,9 +122,9 @@ export function Avatar({
           <small>JPEG, PNG, WebP · tối đa 5 MiB</small>
         </label>
       )}
-      {(error || upload.error) && (
+      {(avatar.error || upload.error) && (
         <p role="alert" className="user-alert">
-          {upload.error?.message || error}
+          {upload.error?.message || 'Không tải được ảnh đại diện.'}
         </p>
       )}
     </div>

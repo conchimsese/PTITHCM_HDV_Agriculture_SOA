@@ -3,8 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { colors } from '@agri/design-tokens';
-import { userMediaPath } from '@agri/contracts';
-import { AuthenticatedImage } from '../../../shared/ui/AuthenticatedImage';
+import { userMediaPath, type PrivateProfile } from '@agri/contracts';
+import {
+  AuthenticatedImage,
+  seedAuthenticatedImageCache,
+} from '../../../shared/ui/AuthenticatedImage';
 import { Action, Banner, ui } from '../../../shared/ui/Screen';
 import {
   base64ToUint8Array,
@@ -40,7 +43,10 @@ export function Avatar({
   const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: (data: FormData) => usersApi.uploadAvatar(data),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['users', session?.accountId] }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['users', session?.accountId, 'me'] });
+      void client.invalidateQueries({ queryKey: ['users', session?.accountId, 'public'] });
+    },
   });
   const mediaPath = userMediaPath(path);
 
@@ -78,7 +84,26 @@ export function Avatar({
           base64: asset.base64,
         }),
       );
-      await mutation.mutateAsync(form);
+      const uploaded = await mutation.mutateAsync(form);
+      if (session?.accountId) {
+        if (asset.base64) {
+          seedAuthenticatedImageCache(
+            session.accountId,
+            uploaded.avatarUrl,
+            `data:${mime};base64,${asset.base64}`,
+          );
+        }
+        client.setQueryData<PrivateProfile>(['users', session.accountId, 'me'], (prev) => {
+          if (!prev) return prev;
+          if (prev.role === 'FARMER') {
+            return { ...prev, profile: { ...prev.profile, avatarUrl: uploaded.avatarUrl } };
+          }
+          if (prev.role === 'TRADER') {
+            return { ...prev, profile: { ...prev.profile, avatarUrl: uploaded.avatarUrl } };
+          }
+          return prev;
+        });
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không tải được ảnh.');
     } finally {
