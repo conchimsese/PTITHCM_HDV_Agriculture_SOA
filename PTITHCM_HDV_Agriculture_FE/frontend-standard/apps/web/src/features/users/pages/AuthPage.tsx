@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { getSession, setSession, setTokenPair, subscribeSession } from '@agri/api-client';
@@ -8,6 +8,12 @@ import { MotionModal } from '../../../shared/motion/primitives';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { GoogleSignIn } from '../components/GoogleSignIn';
 import './auth.css';
+
+const SunsetRiceFieldBackground = lazy(() =>
+  import('../components/SunsetRiceFieldBackground').then((module) => ({
+    default: module.SunsetRiceFieldBackground,
+  })),
+);
 
 const normalizePhone = (value: string) => value.replace(/[\s().-]/g, '').replace(/^\+84/, '0');
 const isPhone = (value: string) => /^0[35789]\d{8}$/.test(normalizePhone(value));
@@ -241,6 +247,10 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
 
   return (
     <main className="auth-layout auth-stage">
+      <Suspense fallback={null}>
+        <SunsetRiceFieldBackground />
+      </Suspense>
+      <div className="auth-bg-vignette" aria-hidden="true" />
       <div className={`auth-shell${register ? ' is-register' : ''}`}>
         {/* ─── Login Panel ──────────────────────────────────────────── */}
         <section
