@@ -1107,13 +1107,6 @@ fieldset {
   color: var(--v5-forest, #143b2c);
 }
 
-.auth-modal-subtitle {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--v5-muted, #4e6155);
-}
-
 .auth-modal-close {
   flex-shrink: 0;
   display: inline-flex;
@@ -1137,22 +1130,6 @@ fieldset {
     background: var(--v5-surface-subtle, #ecf1ea);
     color: var(--v5-forest, #143b2c);
   }
-}
-
-.forgot-dest-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  margin-bottom: 14px;
-  border-radius: 10px;
-  background: var(--v5-surface-subtle, #ecf1ea);
-  border: 1px solid var(--v5-border, #dce4da);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--v5-forest, #143b2c);
-  overflow-wrap: anywhere;
 }
 
 .session-card {
