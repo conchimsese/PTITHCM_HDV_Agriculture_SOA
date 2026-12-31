@@ -1519,7 +1519,11 @@ export function DisputePage() {
     (d.status === 'OPEN' ||
       (d.status === 'UNDER_REVIEW' && d.assignedAdminId !== session?.accountId));
   const canShowReversalSection =
-    isAdmin && d.status === 'RESOLVED' && Boolean(d.decision) && !d.reversal && (d.decisionVersion ?? 1) === 1;
+    isAdmin &&
+    d.status === 'RESOLVED' &&
+    Boolean(d.decision) &&
+    !d.reversal &&
+    (d.decisionVersion ?? 1) === 1;
   const canForceComplete =
     isAdmin &&
     d.status === 'RESOLVED' &&
@@ -1834,8 +1838,12 @@ export function DisputePage() {
                   setAdminEvidenceSource(e.target.value === 'trader' ? 'trader' : 'farmer')
                 }
               >
-                {d.farmerId && <option value="farmer">Nông dân ({d.farmerId.slice(-6).toUpperCase()})</option>}
-                {d.traderId && <option value="trader">Thương lái ({d.traderId.slice(-6).toUpperCase()})</option>}
+                {d.farmerId && (
+                  <option value="farmer">Nông dân ({d.farmerId.slice(-6).toUpperCase()})</option>
+                )}
+                {d.traderId && (
+                  <option value="trader">Thương lái ({d.traderId.slice(-6).toUpperCase()})</option>
+                )}
               </select>
             </label>
             <label>
@@ -1850,7 +1858,9 @@ export function DisputePage() {
             <label className="file-upload-btn">
               <UiIcon name="camera" size={18} />
               <span>
-                {upload.isPending ? 'Đang tải ảnh bằng chứng…' : 'Tải lên ảnh bằng chứng (PNG/JPG/WebP)'}
+                {upload.isPending
+                  ? 'Đang tải ảnh bằng chứng…'
+                  : 'Tải lên ảnh bằng chứng (PNG/JPG/WebP)'}
               </span>
               <input
                 className="visually-hidden"
@@ -2217,8 +2227,11 @@ export function DisputePage() {
           </div>
           {forceCompleteMutation.isSuccess && forceCompleteMutation.data && (
             <p className="success-banner" role="status" style={{ marginTop: '12px' }}>
-              Đã hoàn tất hợp đồng HĐ-{forceCompleteMutation.data.contractId.slice(-6).toUpperCase()}{' '}
-              · Trạng thái cọc: {depositStatusLabels[forceCompleteMutation.data.depositStatus] ?? forceCompleteMutation.data.depositStatus}.
+              Đã hoàn tất hợp đồng HĐ-
+              {forceCompleteMutation.data.contractId.slice(-6).toUpperCase()} · Trạng thái cọc:{' '}
+              {depositStatusLabels[forceCompleteMutation.data.depositStatus] ??
+                forceCompleteMutation.data.depositStatus}
+              .
             </p>
           )}
           <MotionDisclosure open={completeOpen} panelKey="admin-complete-form">
@@ -2307,9 +2320,7 @@ export function DisputePage() {
                 </p>
               )}
               <button disabled={forceCompleteMutation.isPending}>
-                {forceCompleteMutation.isPending
-                  ? 'Đang hoàn tất…'
-                  : 'Xác nhận hoàn tất hợp đồng'}
+                {forceCompleteMutation.isPending ? 'Đang hoàn tất…' : 'Xác nhận hoàn tất hợp đồng'}
               </button>
             </form>
           </MotionDisclosure>

@@ -19,7 +19,9 @@ export interface ResolveDevProxyTargetOptions {
 export async function resolveDevProxyTarget(
   options: ResolveDevProxyTargetOptions = {},
 ): Promise<string> {
-  const configuredUrl = (options.configuredUrl ?? 'http://localhost:8080').trim().replace(/\/$/, '');
+  const configuredUrl = (options.configuredUrl ?? 'http://localhost:8080')
+    .trim()
+    .replace(/\/$/, '');
   const overrideTarget = options.overrideTarget?.trim();
   if (overrideTarget) {
     return overrideTarget.replace(/\/$/, '');

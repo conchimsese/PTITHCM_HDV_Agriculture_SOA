@@ -93,11 +93,7 @@ export function MotionDisclosure({
   children,
 }: MotionDisclosureProps) {
   const reduce = useReducedMotion();
-  const closedOffset = reduce
-    ? {}
-    : direction === 'right'
-      ? { x: 14, y: 0 }
-      : { x: 0, y: -6 };
+  const closedOffset = reduce ? {} : direction === 'right' ? { x: 14, y: 0 } : { x: 0, y: -6 };
 
   return (
     <AnimatePresence mode="wait">
@@ -118,13 +114,7 @@ export function MotionDisclosure({
   );
 }
 
-export function MotionTabPill({
-  layoutId,
-  className,
-}: {
-  layoutId: string;
-  className: string;
-}) {
+export function MotionTabPill({ layoutId, className }: { layoutId: string; className: string }) {
   const reduce = useReducedMotion();
   return (
     <motion.span
