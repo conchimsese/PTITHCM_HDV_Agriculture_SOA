@@ -396,7 +396,6 @@
   vertical-align: middle;
   flex-shrink: 0;
 }
-.workspace-top-nav a,
 .workspace-menu nav a,
 .workspace-mobile-nav a {
   display: inline-flex;

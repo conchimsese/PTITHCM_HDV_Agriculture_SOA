@@ -1,6 +1,7 @@
 .farm-page {
-  max-width: 1000px;
-  margin: auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   color: #19382a;
 }
 .farm-title-row {
@@ -192,7 +193,25 @@
 }
 .farm-empty-state {
   display: grid;
-  gap: 10px;
+  justify-items: start;
+  gap: 12px;
+  padding: 28px 24px;
+}
+.farm-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--v5-brand-soft, #eaf4ec);
+  color: var(--v5-green, #1e6640);
+  border: 1px solid var(--v5-brand-border, #c5dfcc);
+}
+.farm-empty-state h2 {
+  margin: 0;
+}
+.farm-empty-state p {
+  max-width: 56ch;
 }
 .farm-page :focus-visible {
   outline: 3px solid #d9ad4b;
@@ -201,14 +220,30 @@
 .farm-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 10px;
 }
 .farm-links a:not(.farm-primary-link) {
-  color: var(--v5-green, #1e6640);
+  color: var(--v5-forest, #143b2c);
+  font-size: 13.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--v5-border, #dce4da);
+  background: #f8faf7;
+  text-decoration: none;
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .farm-links a:not(.farm-primary-link):hover {
+    background: var(--v5-brand-soft, #eaf4ec);
+    border-color: var(--v5-brand-border, #c5dfcc);
+  }
 }
 .farm-links a.farm-primary-link {
   color: #ffffff;

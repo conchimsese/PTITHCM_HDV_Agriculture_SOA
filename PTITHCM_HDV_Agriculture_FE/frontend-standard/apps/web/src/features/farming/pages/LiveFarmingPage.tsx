@@ -12,6 +12,7 @@ import {
 } from '../api/farmingApi';
 import { formatArea, formatYield } from '../../../shared/utils/formatters';
 import { MotionDisclosure } from '../../../shared/motion/primitives';
+import { UiIcon } from '../../../shared/ui/UiIcon';
 import './farming.css';
 
 type Page = 'plots' | 'journal' | 'costs';
@@ -59,11 +60,12 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
 
   const title =
     page === 'plots'
-      ? 'Ruộng và mùa vụ'
+      ? 'Ruộng & mùa vụ'
       : page === 'journal'
         ? 'Nhật ký canh tác'
-        : 'Chi phí canh tác';
+        : 'Chi phí & báo cáo';
 
+  const hasPlots = Boolean(plots.data?.items.length);
   const seasonPath = '/api/v1/crop-seasons/' + season?.cropSeasonId;
   const errors = [plots.error, seasons.error, report.error, save.error].filter(Boolean);
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -85,7 +87,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
             Đăng bán lúa
           </Link>
         )}
-        {page === 'plots' && (
+        {page === 'plots' && (hasPlots || addingPlot) && (
           <button
             type="button"
             className="farm-primary"
@@ -93,7 +95,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
             aria-controls="new-plot-form"
             onClick={() => setAddingPlot((open) => !open)}
           >
-            {addingPlot ? 'Đóng biểu mẫu' : '+ Thêm ruộng'}
+            {addingPlot ? 'Đóng biểu mẫu' : '+ Thêm thửa ruộng'}
           </button>
         )}
       </header>
@@ -303,13 +305,26 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
           </section>
         </div>
       ) : (
-        !plots.isPending && (
+        !plots.isPending &&
+        !addingPlot && (
           <section className="farm-card farm-empty-state">
-            <h2>Chưa có thửa ruộng nào</h2>
+            <span className="farm-empty-icon" aria-hidden="true">
+              <UiIcon name="plots" size={24} />
+            </span>
+            <h2>Bạn chưa có thửa ruộng nào</h2>
             <p>
-              Hãy thêm thửa ruộng đầu tiên bằng nút Thêm ruộng để bắt đầu tạo mùa vụ, ghi nhật ký và
-              đăng bán lúa.
+              Tạo thửa ruộng đầu tiên để bắt đầu quản lý mùa vụ, ghi nhật ký canh tác và đăng bán
+              lúa.
             </p>
+            {page === 'plots' ? (
+              <button type="button" className="farm-primary" onClick={() => setAddingPlot(true)}>
+                + Thêm thửa ruộng
+              </button>
+            ) : (
+              <Link className="farm-primary-link" to="/ruong-vu">
+                + Thêm thửa ruộng
+              </Link>
+            )}
           </section>
         )
       )}
@@ -570,7 +585,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
           <p>Bạn cần ít nhất một thửa ruộng và mùa vụ trước khi ghi nhật ký hoặc chi phí.</p>
           <div className="farm-links">
             <Link className="farm-primary-link" to="/ruong-vu">
-              Đến trang Ruộng và mùa vụ
+              Mở Ruộng &amp; mùa vụ
             </Link>
           </div>
         </section>

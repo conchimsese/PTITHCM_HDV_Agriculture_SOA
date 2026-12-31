@@ -99,6 +99,9 @@ const icons: Record<string, IconSpec> = {
   chevron: {
     paths: ['m6 9 6 6 6-6'],
   },
+  chevronRight: {
+    paths: ['m9 18 6-6-6-6'],
+  },
   farmer: {
     paths: [
       'M12 21v-8',
@@ -150,6 +153,30 @@ const icons: Record<string, IconSpec> = {
   clock: {
     paths: ['M12 7v5l3 2'],
     circles: [{ cx: 12, cy: 12, r: 9 }],
+  },
+  menu: {
+    paths: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+  },
+  panelLeftClose: {
+    paths: ['M9 3v18', 'm16 15-3-3 3-3'],
+    rects: [{ x: 3, y: 3, width: 18, height: 18, rx: 2 }],
+  },
+  panelLeftOpen: {
+    paths: ['M9 3v18', 'm14 9 3 3-3 3'],
+    rects: [{ x: 3, y: 3, width: 18, height: 18, rx: 2 }],
+  },
+  logout: {
+    paths: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
+  },
+  maximize: {
+    paths: ['M15 3h6v6', 'M9 21H3v-6', 'm21 3-7 7', 'm3 21 7-7'],
+  },
+  moreHorizontal: {
+    circles: [
+      { cx: 5, cy: 12, r: 1.5 },
+      { cx: 12, cy: 12, r: 1.5 },
+      { cx: 19, cy: 12, r: 1.5 },
+    ],
   },
 };
 

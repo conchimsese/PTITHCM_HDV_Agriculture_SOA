@@ -71,6 +71,26 @@ export function formatDate(isoString: string): string {
 }
 
 /**
+ * Format ISO datetime string to compact relative Vietnamese label ("Vừa xong", "5 phút", "Hôm qua")
+ */
+export function formatRelativeTime(isoString: string | undefined): string {
+  if (!isoString) return '';
+  const ts = Date.parse(isoString);
+  if (Number.isNaN(ts)) return '';
+  const diffSec = Math.floor((Date.now() - ts) / 1000);
+  if (diffSec < 60) return 'Vừa xong';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} phút`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} giờ`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay === 1) return 'Hôm qua';
+  if (diffDay < 7) return `${diffDay} ngày`;
+  const date = new Date(ts);
+  return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
  * Format estimated VND price per kg: "~8.036 đ/kg"
  */
 export function formatPricePerKg(totalPrice: string | number, estimatedYieldKg: number): string {

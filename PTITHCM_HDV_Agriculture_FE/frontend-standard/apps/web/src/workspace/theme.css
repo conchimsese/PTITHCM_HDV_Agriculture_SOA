@@ -215,11 +215,6 @@ time,
   }
 }
 
-.workspace-frame,
-.workspace-top-inner {
-  max-width: 1560px;
-}
-
 .season-dashboard {
   max-width: none;
 }
@@ -292,35 +287,23 @@ time,
   color: var(--v5-muted);
 }
 
-@media (min-width: 1101px) {
-  .workspace-frame {
-    grid-template-columns: minmax(208px, 244px) minmax(0, 1fr);
-    gap: 22px;
-  }
-
-  .workspace-frame.workspace-frame--chat {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .season-dashboard {
-    grid-template-columns: minmax(0, 1fr) minmax(244px, 285px);
-    gap: 22px;
-  }
-}
-
 @media (min-width: 901px) {
-  .workspace-frame > .workspace-menu {
+  .workspace-menu {
     position: sticky;
-    top: 82px;
-    max-height: calc(100dvh - 96px);
+    top: 0;
+    height: 100dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
+  .workspace-shell--collapsed .workspace-menu {
+    overflow: visible;
+  }
+
   .season-dashboard-aside {
     position: sticky;
-    top: 82px;
-    max-height: calc(100dvh - 96px);
+    top: 0;
+    max-height: calc(100dvh - 104px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -477,7 +460,7 @@ html:has(.chat-contract-dialog[open]) {
   animation: page-enter 220ms var(--ease-out) both;
 }
 
-.workspace-frame--chat .page-transition--chat {
+.workspace-shell--chat .page-transition--chat {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -505,7 +488,7 @@ html:has(.chat-contract-dialog[open]) {
   }
 
   .page-transition,
-  .workspace-frame--chat .page-transition--chat,
+  .workspace-shell--chat .page-transition--chat,
   .alert,
   .farm-success,
   .farm-error,
