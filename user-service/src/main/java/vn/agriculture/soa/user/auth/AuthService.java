@@ -72,6 +72,10 @@ public class AuthService {
     private Account byContact(String contact) {
         return jdbc.query("SELECT * FROM accounts WHERE email=? OR phone=? FOR UPDATE",AuthService::account,contact,contact).stream().findFirst().orElse(null);
     }
+    private Account byContactOrUsername(String contact) {
+        return jdbc.query("SELECT * FROM accounts WHERE email=? OR phone=? OR username=? FOR UPDATE",
+                AuthService::account,contact,contact,contact).stream().findFirst().orElse(null);
+    }
     private Account lock(UUID id) {
         return jdbc.query("SELECT * FROM accounts WHERE account_id=? FOR UPDATE",AuthService::account,id).stream().findFirst().orElse(null);
     }
@@ -190,8 +194,19 @@ public class AuthService {
         }
         catch (RuntimeException ex) { return false; } // Delivery failure must not undo committed registration.
     }
+    private boolean deliverPasswordReset(Delivery delivery) {
+        try {
+            return delivery.channel() == VerificationChannel.SMS
+                    ? sms.sendPasswordReset(delivery.destination(), delivery.code())
+                    : mail.sendPasswordReset(delivery.destination(), delivery.code());
+        }
+        catch (RuntimeException ex) { return false; }
+    }
     private String otpHash(Account a,UUID otpId,String destination,String code) {
         return hmac(otpSecret,a.id()+":"+otpId+":"+destination+":"+code);
+    }
+    private String resetOtpHash(Account a,UUID otpId,String destination,String code) {
+        return hmac(otpSecret,a.id()+":reset:"+otpId+":"+destination+":"+code);
     }
     private Delivery issueOtp(Account a, VerificationChannel channel) {
         String destination = channel == VerificationChannel.SMS ? a.phone() : a.email();
@@ -282,6 +297,101 @@ public class AuthService {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"DEPENDENCY_UNAVAILABLE","Account storage is temporarily unavailable");
         }
         if (error!=null) { throw error; }
+    }
+    private Delivery issuePasswordResetOtp(Account a, VerificationChannel channel) {
+        String destination = channel == VerificationChannel.SMS ? a.phone() : a.email();
+        if (destination == null || destination.isBlank()) {
+            throw invalid("Missing reset destination for " + channel.name());
+        }
+        Instant now=clock.instant();
+        var issuance=jdbc.query("SELECT issued_at FROM otp_issuances WHERE email=? AND issued_at>? ORDER BY issued_at DESC",
+                (rs,row)->rs.getTimestamp(1).toInstant(),destination,Timestamp.from(now.minusSeconds(3600)));
+        if (!issuance.isEmpty()) {
+            long elapsed=Duration.between(issuance.getFirst(),now).getSeconds();
+            if (elapsed<60) { throw new RateLimitedException(60-elapsed); }
+            if (issuance.size()>=5) { throw new RateLimitedException(3600-Duration.between(issuance.getLast(),now).getSeconds()); }
+        }
+        var previous=jdbc.queryForList("SELECT otp_id,code_hash,destination FROM password_reset_otps WHERE account_id=? ORDER BY created_at DESC LIMIT 1",a.id());
+        String code;
+        do { code=otp(); }
+        while (!previous.isEmpty() && previous.getFirst().get("code_hash").equals(
+                resetOtpHash(a,(UUID)previous.getFirst().get("otp_id"),String.valueOf(previous.getFirst().get("destination")),code)));
+        jdbc.update("UPDATE password_reset_otps SET invalidated_at=? WHERE account_id=? AND used_at IS NULL AND invalidated_at IS NULL",
+                Timestamp.from(now),a.id());
+        UUID otpId=UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO password_reset_otps(otp_id,account_id,destination,channel,code_hash,expires_at,created_at)
+                VALUES (?,?,?,?,?,?,?)
+                """,otpId,a.id(),destination,channel.name(),resetOtpHash(a,otpId,destination,code),Timestamp.from(now.plusSeconds(600)),Timestamp.from(now));
+        jdbc.update("INSERT INTO otp_issuances(issuance_id,account_id,email,channel,issued_at) VALUES (?,?,?,?,?)",
+                UUID.randomUUID(),a.id(),destination,channel.name(),Timestamp.from(now));
+        return new Delivery(a,channel,destination,code);
+    }
+    public void requestPasswordReset(ForgotPassword request) {
+        String destination = request.resolvedDestination();
+        if (destination == null) { throw invalid("Phone number or email is required"); }
+        Delivery delivery = tx.execute(status -> {
+            Account a = byContactOrUsername(destination);
+            if (a == null || !"ACTIVE".equals(a.status())) { return null; }
+            VerificationChannel channel;
+            if (request.channel() != null) {
+                channel = resolveChannel(request.channel(), a.email(), a.phone());
+            } else if (destination.equals(a.phone())) {
+                channel = VerificationChannel.SMS;
+            } else if (destination.equals(a.email())) {
+                channel = VerificationChannel.EMAIL;
+            } else {
+                channel = a.email() != null ? VerificationChannel.EMAIL : VerificationChannel.SMS;
+            }
+            return issuePasswordResetOtp(a, channel);
+        });
+        if (delivery != null && !deliverPasswordReset(delivery)) {
+            boolean isSms = delivery.channel() == VerificationChannel.SMS;
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    isSms ? "SMS_DELIVERY_UNAVAILABLE" : "EMAIL_DELIVERY_UNAVAILABLE",
+                    isSms ? "Password reset SMS could not be sent" : "Password reset email could not be sent");
+        }
+    }
+    public void resetPassword(ResetPassword request) {
+        passwordPolicy(request.newPassword());
+        String destination = request.resolvedDestination();
+        if (destination == null) { throw badOtp(); }
+        String encoded = passwords.encode(request.newPassword());
+        // Return the error, commit failed-attempt counters, THEN throw outside the transaction.
+        ApiException error;
+        try { error = tx.execute(status -> {
+            Account a = byContactOrUsername(destination);
+            if (a == null || !"ACTIVE".equals(a.status())) { return badOtp(); }
+            var codes = jdbc.queryForList("SELECT * FROM password_reset_otps WHERE account_id=? AND used_at IS NULL AND invalidated_at IS NULL FOR UPDATE", a.id());
+            if (codes.isEmpty()) { return badOtp(); }
+            var code = codes.getFirst();
+            Instant now = clock.instant();
+            String otpDestination = (String) code.get("destination");
+            boolean destinationMatches = destination.equals(otpDestination)
+                    || destination.equals(a.username())
+                    || destination.equals(a.email())
+                    || destination.equals(a.phone());
+            if (!destinationMatches
+                    || !((Timestamp) code.get("expires_at")).toInstant().isAfter(now)
+                    || ((Number) code.get("attempt_count")).intValue() >= 5) {
+                return badOtp();
+            }
+            UUID otpId = (UUID) code.get("otp_id");
+            if (!MessageDigest.isEqual(((String) code.get("code_hash")).getBytes(StandardCharsets.US_ASCII),
+                    resetOtpHash(a, otpId, otpDestination, request.otp()).getBytes(StandardCharsets.US_ASCII))) {
+                jdbc.update("UPDATE password_reset_otps SET attempt_count=attempt_count+1 WHERE otp_id=?", otpId);
+                return badOtp();
+            }
+            jdbc.update("UPDATE password_reset_otps SET used_at=? WHERE otp_id=?", Timestamp.from(now), otpId);
+            jdbc.update("UPDATE accounts SET password_hash=?,updated_at=?,account_version=account_version+1 WHERE account_id=?",
+                    encoded, Timestamp.from(now), a.id());
+            jdbc.update("UPDATE refresh_tokens SET revoked_at=COALESCE(revoked_at,?) WHERE account_id=? AND revoked_at IS NULL",
+                    Timestamp.from(now), a.id());
+            return null;
+        }); } catch (org.springframework.dao.DataAccessException | org.springframework.transaction.TransactionException ex) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE", "Account storage is temporarily unavailable");
+        }
+        if (error != null) { throw error; }
     }
     public TokenPair login(Login request,String ip) {
         if (request.password().getBytes(StandardCharsets.UTF_8).length>72) { throw invalid("Password exceeds 72 UTF-8 bytes"); }

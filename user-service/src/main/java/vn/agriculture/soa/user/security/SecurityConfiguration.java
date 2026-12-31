@@ -25,6 +25,7 @@ import vn.agriculture.soa.user.error.ApiErrorWriter;
 public class SecurityConfiguration {
     public static final List<String> PUBLIC_AUTH=List.of("/api/v1/auth/register","/api/v1/auth/verify-email",
             "/api/v1/auth/verify-otp","/api/v1/auth/resend-verification","/api/v1/auth/resend-otp",
+            "/api/v1/auth/forgot-password","/api/v1/auth/reset-password",
             "/api/v1/auth/login","/api/v1/auth/google","/api/v1/auth/refresh");
     private final ApiErrorWriter errors;
 

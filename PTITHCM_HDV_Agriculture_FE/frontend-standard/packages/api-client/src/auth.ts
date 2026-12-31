@@ -35,6 +35,18 @@ export const createAuthApi = (http: ApiClient) => ({
       body: { destination, ...(channel ? { channel } : {}) },
       auth: false,
     }),
+  forgotPassword: (destination: string, channel?: VerificationChannel) =>
+    http.request('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: { destination, ...(channel ? { channel } : {}) },
+      auth: false,
+    }),
+  resetPassword: (destination: string, otp: string, newPassword: string) =>
+    http.request<{ status: string }>('/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: { destination, otp, newPassword },
+      auth: false,
+    }),
   login: (body: LoginRequest) =>
     http.request('/api/v1/auth/login', {
       method: 'POST',

@@ -39,6 +39,7 @@ public class AuthMaintenance implements ApplicationRunner {
     public void cleanup() {
         var now=clock.instant();
         jdbc.update("DELETE FROM email_verification_otps WHERE used_at IS NOT NULL OR expires_at<?",Timestamp.from(now));
+        jdbc.update("DELETE FROM password_reset_otps WHERE used_at IS NOT NULL OR invalidated_at IS NOT NULL OR expires_at<?",Timestamp.from(now));
         // More than the full rolling quota window retained, independently of OTP cleanup.
         jdbc.update("DELETE FROM otp_issuances WHERE issued_at<?",Timestamp.from(now.minusSeconds(2*86400)));
         jdbc.update("DELETE FROM login_attempt_windows WHERE window_started_at<?",Timestamp.from(now.minusSeconds(86400)));

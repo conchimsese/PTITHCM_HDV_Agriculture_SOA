@@ -25,6 +25,16 @@ public class AuthController {
     public Map<String,String> verify(@RequestBody @Valid Verify request) { service.verify(request); return Map.of("status","ACTIVE"); }
     @PostMapping({"/resend-verification", "/resend-otp"})
     public ResponseEntity<Void> resend(@RequestBody @Valid Resend request) { service.resend(request); return ResponseEntity.accepted().header("Cache-Control","no-store").build(); }
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@RequestBody @Valid ForgotPassword request) {
+        service.requestPasswordReset(request);
+        return ResponseEntity.accepted().header("Cache-Control","no-store").build();
+    }
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String,String>> resetPassword(@RequestBody @Valid ResetPassword request) {
+        service.resetPassword(request);
+        return ResponseEntity.ok().header("Cache-Control","no-store").body(Map.of("status","PASSWORD_RESET"));
+    }
     @PostMapping("/login")
     public ResponseEntity<TokenPair> login(@RequestBody @Valid Login request,HttpServletRequest http) {
         // Container remote address only; forwarded headers are disabled, never trust client X-Forwarded-For.
