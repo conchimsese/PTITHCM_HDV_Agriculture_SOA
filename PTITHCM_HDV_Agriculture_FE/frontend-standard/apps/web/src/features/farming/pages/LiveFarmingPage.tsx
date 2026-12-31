@@ -11,6 +11,7 @@ import {
   workTypeLabels,
 } from '../api/farmingApi';
 import { formatArea, formatYield } from '../../../shared/utils/formatters';
+import { MotionDisclosure } from '../../../shared/motion/primitives';
 import './farming.css';
 
 type Page = 'plots' | 'journal' | 'costs';
@@ -96,9 +97,8 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
           </button>
         )}
       </header>
-      <div id="new-plot-form" hidden={page !== 'plots' || !addingPlot}>
-        {page === 'plots' && addingPlot && (
-          <FarmingForm
+      <MotionDisclosure open={page === 'plots' && addingPlot} id="new-plot-form" panelKey="new-plot">
+        <FarmingForm
             title="Thêm thửa ruộng mới"
             defaultOpen
             busy={save.isPending}
@@ -170,8 +170,7 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
               </label>
             </div>
           </FarmingForm>
-        )}
-      </div>
+      </MotionDisclosure>
 
       {successMsg && (
         <p className="farm-success" role="status">

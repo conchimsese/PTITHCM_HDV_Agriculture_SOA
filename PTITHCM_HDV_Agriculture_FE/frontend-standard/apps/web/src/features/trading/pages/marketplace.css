@@ -916,6 +916,8 @@
   gap: 8px;
 }
 .seed-chip-btn {
+  position: relative;
+  isolation: isolate;
   min-height: 44px;
   padding: 8px 14px;
   border-radius: 999px;
@@ -927,6 +929,10 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    color 150ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .seed-chip-btn:hover {
@@ -934,8 +940,8 @@
   }
 }
 .seed-chip-btn.active {
-  background: #164735;
-  border-color: #164735;
+  background: transparent;
+  border-color: transparent;
   color: #ffffff;
 }
 .card-price-stack {

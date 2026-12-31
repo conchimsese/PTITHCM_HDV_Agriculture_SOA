@@ -1,6 +1,8 @@
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { EASE_OUT, MotionTabPill } from '../../../shared/motion/primitives';
 import {
   notificationDate,
   notificationTypeLabels,
@@ -39,6 +41,7 @@ export function NotificationsPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { notificationId = '' } = useParams();
+  const reduce = useReducedMotion();
   const detailRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (notificationId) detailRef.current?.scrollIntoView({ block: 'start' });
@@ -105,15 +108,21 @@ export function NotificationsPage() {
             { label: 'Tất cả', value: '' },
             { label: 'Chưa đọc', value: 'false' },
             { label: 'Đã đọc', value: 'true' },
-          ].map((tab) => (
-            <button
-              key={tab.value}
-              aria-pressed={(params.get('isRead') ?? '') === tab.value}
-              onClick={() => change('isRead', tab.value)}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ].map((tab) => {
+            const active = (params.get('isRead') ?? '') === tab.value;
+            return (
+              <button
+                key={tab.value}
+                aria-pressed={active}
+                onClick={() => change('isRead', tab.value)}
+              >
+                {active && (
+                  <MotionTabPill layoutId="notifications-read-tab" className="motion-chip-pill" />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
         <label>
           Loại thông báo
@@ -198,21 +207,31 @@ export function NotificationsPage() {
           </div>
         </section>
         <section ref={detailRef} className="notification-detail" aria-label="Chi tiết thông báo">
-          {notificationId ? (
-            <NotificationDetail
-              key={notificationId}
-              id={notificationId}
-              back={`/thong-bao?${params}`}
-            />
-          ) : (
-            <div className="notification-empty">
-              <span aria-hidden="true">
-                <UiIcon name="notifications" size={32} />
-              </span>
-              <h2>Cập nhật dành cho bạn</h2>
-              <p>Chọn một thông báo để xem nội dung chi tiết.</p>
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={notificationId || 'empty'}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reduce ? 0.12 : 0.18, ease: EASE_OUT }}
+            >
+              {notificationId ? (
+                <NotificationDetail
+                  key={notificationId}
+                  id={notificationId}
+                  back={`/thong-bao?${params}`}
+                />
+              ) : (
+                <div className="notification-empty">
+                  <span aria-hidden="true">
+                    <UiIcon name="notifications" size={32} />
+                  </span>
+                  <h2>Cập nhật dành cho bạn</h2>
+                  <p>Chọn một thông báo để xem nội dung chi tiết.</p>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
         </section>
       </div>
       <p className="user-muted">Hiển thị thông báo trong 90 ngày gần nhất.</p>

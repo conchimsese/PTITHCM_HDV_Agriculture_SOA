@@ -641,6 +641,7 @@
 .workspace-menu a,
 .workspace-mobile-nav a {
   position: relative;
+  isolation: isolate;
   padding: 9px 12px;
   min-height: 44px;
   color: var(--v5-ink-secondary, #35483d);
@@ -671,6 +672,10 @@
   color: var(--v5-forest, #143b2c);
   background: var(--v5-brand-soft, #eaf4ec);
   font-weight: 600;
+}
+.workspace-top-nav a.active,
+.workspace-menu nav a.active {
+  background: transparent;
 }
 .workspace-top-nav a.active::after,
 .workspace-mobile-nav a.active::after {

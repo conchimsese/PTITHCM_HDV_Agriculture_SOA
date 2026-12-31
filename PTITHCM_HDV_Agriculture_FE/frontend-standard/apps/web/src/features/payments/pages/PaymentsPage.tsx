@@ -14,6 +14,7 @@ import { ApiError, type DisputeDecisionBody } from '@agri/api-client';
 import type { DepositItem, DisputeItem } from '@agri/contracts';
 import { paymentsApi } from '../../../shared/api/modules';
 import { useAccount } from '../../../shared/hooks/useAccount';
+import { MotionDisclosure, MotionTabPill } from '../../../shared/motion/primitives';
 import { PrivateImage } from '../../../shared/ui/PrivateImage';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { formatDate, formatVND, humanizeSystemText } from '../../../shared/utils/formatters';
@@ -2220,7 +2221,7 @@ export function DisputePage() {
               · Trạng thái cọc: {depositStatusLabels[forceCompleteMutation.data.depositStatus] ?? forceCompleteMutation.data.depositStatus}.
             </p>
           )}
-          {completeOpen && (
+          <MotionDisclosure open={completeOpen} panelKey="admin-complete-form">
             <form
               noValidate
               style={{ marginTop: '14px' }}
@@ -2311,7 +2312,7 @@ export function DisputePage() {
                   : 'Xác nhận hoàn tất hợp đồng'}
               </button>
             </form>
-          )}
+          </MotionDisclosure>
         </section>
       )}
     </>
@@ -2419,7 +2420,7 @@ function AdminDisputesWorkspace({
           )}
         </form>
 
-        {openFiling && (
+        <MotionDisclosure open={openFiling} panelKey="admin-open-filing-form">
           <form
             noValidate
             style={{
@@ -2506,7 +2507,7 @@ function AdminDisputesWorkspace({
               {filingMutation.isPending ? 'Đang mở hồ sơ…' : 'Tạo hồ sơ tranh chấp thay mặt'}
             </button>
           </form>
-        )}
+        </MotionDisclosure>
       </section>
 
       <section className="panel">
@@ -2532,18 +2533,27 @@ function AdminDisputesWorkspace({
             { value: 'OPEN', label: 'Chờ tiếp nhận' },
             { value: 'UNDER_REVIEW', label: 'Đang xem xét' },
             { value: 'RESOLVED', label: 'Đã giải quyết' },
-          ].map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={adminStatus === tab.value}
-              className={adminStatus === tab.value ? '' : 'secondary'}
-              onClick={() => setAdminStatus(tab.value)}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ].map((tab) => {
+            const active = adminStatus === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`admin-dispute-tab${active ? ' is-active' : ''}`}
+                onClick={() => setAdminStatus(tab.value)}
+              >
+                {active && (
+                  <MotionTabPill
+                    layoutId="admin-disputes-status-tab"
+                    className="motion-dispute-tab-pill"
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         {adminDisputes.isPending && <p role="status">Đang tải danh sách tranh chấp…</p>}

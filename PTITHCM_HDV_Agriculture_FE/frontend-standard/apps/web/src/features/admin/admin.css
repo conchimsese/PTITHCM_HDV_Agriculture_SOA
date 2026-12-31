@@ -72,12 +72,14 @@
     transform 140ms var(--ease-out, ease);
 }
 
+.dash-card a.admin-btn-primary,
 .admin-btn-primary {
   background: var(--v5-green, #246b45);
   color: #fff;
   border: 1px solid var(--v5-green, #246b45);
 }
 
+.dash-card a.admin-btn-secondary,
 .admin-btn-secondary {
   background: #fff;
   color: var(--v5-forest, #164735);
@@ -208,6 +210,7 @@
   gap: 10px;
 }
 
+.dash-card a.admin-list-item,
 .admin-list-item {
   display: flex;
   align-items: center;
@@ -379,6 +382,34 @@
   }
   .admin-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.admin-dashboard-main > section,
+.admin-dashboard-main > .admin-kpi-grid {
+  animation: item-enter 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+.admin-dashboard-main > :nth-child(2) {
+  animation-delay: 0ms;
+}
+
+.admin-dashboard-main > :nth-child(3) {
+  animation-delay: 40ms;
+}
+
+.admin-dashboard-main > :nth-child(4) {
+  animation-delay: 80ms;
+}
+
+.admin-dashboard-main > :nth-child(5) {
+  animation-delay: 115ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-dashboard-main > section,
+  .admin-dashboard-main > .admin-kpi-grid {
+    animation: page-fade 120ms ease both;
   }
 }
 

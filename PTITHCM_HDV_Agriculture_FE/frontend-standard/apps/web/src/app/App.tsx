@@ -1,3 +1,4 @@
+import { MotionConfig } from 'motion/react';
 import { DashboardPage } from '../features/users/pages/DemoPage';
 import { FarmingPage } from '../features/farming/pages/FarmingPage';
 import { ServiceLayout } from '../shared/ui/ServiceLayout';
@@ -26,6 +27,7 @@ import { ListingDetailPage } from '../features/trading/pages/ListingDetailPage';
 import { ListingOffersPage } from '../features/trading/pages/ListingOffersPage';
 import { MyOffersPage } from '../features/trading/pages/MyOffersPage';
 import '../features/trading/pages/trading.css';
+import '../shared/motion/motion.css';
 
 function RootRedirect() {
   const session = useSession();
@@ -37,8 +39,9 @@ function RootRedirect() {
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
         <Routes>
           {/* Public Auth Routes */}
           <Route path="/xac-minh-email" element={<VerifyEmailPage />} />
@@ -106,5 +109,6 @@ export function App() {
         </Routes>
       </BrowserRouter>
     </QueryClientProvider>
+    </MotionConfig>
   );
 }

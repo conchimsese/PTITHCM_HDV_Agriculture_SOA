@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ListingDTO, ListingStatus } from '@agri/contracts';
 import { useSession } from '../../../shared/hooks/useAuth';
+import { MotionTabPill } from '../../../shared/motion/primitives';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { ListingCard } from '../components/ListingCard';
 import { QuickOfferModal } from '../components/QuickOfferModal';
@@ -176,6 +177,9 @@ export function MarketplacePage() {
                   setPage(0);
                 }}
               >
+                {isActive && (
+                  <MotionTabPill layoutId="marketplace-seed-chip" className="motion-seed-pill" />
+                )}
                 {seed || 'Tất cả'}
               </button>
             );

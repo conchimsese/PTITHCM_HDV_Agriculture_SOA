@@ -336,9 +336,6 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                   role={roleChoice}
                   active={!register}
                 />
-                <p className="auth-switch">
-                  <Link to="/xac-minh-email">Xác minh OTP</Link>
-                </p>
               </>
             )}
           </div>
@@ -613,9 +610,6 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                       role={roleChoice}
                       active={register}
                     />
-                    <p className="auth-switch">
-                      <Link to="/xac-minh-email">Xác minh OTP</Link>
-                    </p>
                   </>
                 )}
               </>

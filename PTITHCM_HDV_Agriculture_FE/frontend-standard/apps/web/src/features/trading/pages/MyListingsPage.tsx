@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ListingDTO, ListingStatus } from '@agri/contracts';
 import { useSession } from '../../../shared/hooks/useAuth';
+import { MotionBanner, MotionModal, MotionTabPill } from '../../../shared/motion/primitives';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { formatArea, formatVND, formatYield } from '../../../shared/utils/formatters';
 import { QuickOfferModal } from '../components/QuickOfferModal';
@@ -154,6 +155,9 @@ export function MyListingsPage() {
               setPage(0);
             }}
           >
+            {statusFilter === tab.id && (
+              <MotionTabPill layoutId="my-listings-status-tab" className="motion-status-pill" />
+            )}
             {tab.label}
           </button>
         ))}
@@ -327,32 +331,34 @@ export function MyListingsPage() {
         </div>
       )}
       {/* Feedback Banner */}
-      {feedback && (
-        <div
-          className={`listing-feedback-banner ${feedback.type}`}
-          role={feedback.type === 'error' ? 'alert' : 'status'}
+      <MotionBanner
+        show={Boolean(feedback)}
+        bannerKey={feedback ? `${feedback.type}-${feedback.message}` : 'none'}
+        className={`listing-feedback-banner ${feedback?.type ?? 'success'}`}
+        role={feedback?.type === 'error' ? 'alert' : 'status'}
+      >
+        <span>{feedback?.message}</span>
+        <button
+          type="button"
+          className="feedback-close-btn"
+          onClick={() => setFeedback(null)}
+          aria-label="Đóng thông báo"
         >
-          <span>{feedback.message}</span>
-          <button
-            type="button"
-            className="feedback-close-btn"
-            onClick={() => setFeedback(null)}
-            aria-label="Đóng thông báo"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+          ✕
+        </button>
+      </MotionBanner>
 
       {/* Edit Listing Modal */}
-      {editingListing && (
-        <div
-          className="listing-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Chỉnh sửa bài đăng"
-        >
-          <div className="listing-modal-card">
+      <MotionModal
+        open={Boolean(editingListing)}
+        onClose={() => !updateMutation.isPending && setEditingListing(null)}
+        backdropClassName="listing-modal-backdrop"
+        containerClassName="listing-modal-card"
+        ariaLabel="Chỉnh sửa bài đăng"
+        closeOnBackdrop={!updateMutation.isPending}
+      >
+        {editingListing && (
+          <>
             <h3>Chỉnh sửa bài đăng ({editingListing.seedType})</h3>
             <p className="listing-modal-sub">
               Thửa ruộng & mùa vụ được giữ nguyên. Bạn có thể cập nhật giá mong muốn.
@@ -400,19 +406,21 @@ export function MyListingsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModal>
 
       {/* Delete Confirmation Modal */}
-      {deletingListing && (
-        <div
-          className="listing-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Xác nhận xóa bài đăng"
-        >
-          <div className="listing-modal-card">
+      <MotionModal
+        open={Boolean(deletingListing)}
+        onClose={() => !deleteMutation.isPending && setDeletingListing(null)}
+        backdropClassName="listing-modal-backdrop"
+        containerClassName="listing-modal-card"
+        ariaLabel="Xác nhận xóa bài đăng"
+        closeOnBackdrop={!deleteMutation.isPending}
+      >
+        {deletingListing && (
+          <>
             <h3>Xác nhận hủy bài đăng</h3>
             <p className="listing-modal-sub">
               Bạn có chắc chắn muốn hủy bài đăng <strong>{deletingListing.seedType}</strong> (
@@ -437,9 +445,9 @@ export function MyListingsPage() {
                 {deleteMutation.isPending ? 'Đang xóa...' : 'Xác nhận hủy'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModal>
       {/* Quick Offer Modal for Trader */}
       <QuickOfferModal
         listing={offerListing}

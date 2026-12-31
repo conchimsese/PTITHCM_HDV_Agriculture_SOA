@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { OfferDTO, OfferStatus } from '@agri/contracts';
 import { useSession } from '../../../shared/hooks/useAuth';
+import { MotionModal, MotionTabPill } from '../../../shared/motion/primitives';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { formatVND } from '../../../shared/utils/formatters';
 import { OfferCard } from '../components/OfferCard';
@@ -132,6 +133,9 @@ export function MyOffersPage() {
             setPage(0);
           }}
         >
+          {statusFilter === '' && (
+            <MotionTabPill layoutId="my-offers-status-tab" className="motion-status-pill" />
+          )}
           Tất cả báo giá ({totalElements})
         </button>
         <button
@@ -144,6 +148,9 @@ export function MyOffersPage() {
             setPage(0);
           }}
         >
+          {statusFilter === 'PENDING' && (
+            <MotionTabPill layoutId="my-offers-status-tab" className="motion-status-pill" />
+          )}
           Đang chờ duyệt ({pendingCount})
         </button>
         <button
@@ -156,6 +163,9 @@ export function MyOffersPage() {
             setPage(0);
           }}
         >
+          {statusFilter === 'ACCEPTED' && (
+            <MotionTabPill layoutId="my-offers-status-tab" className="motion-status-pill" />
+          )}
           Đã được chấp nhận ({acceptedCount})
         </button>
         <button
@@ -168,6 +178,9 @@ export function MyOffersPage() {
             setPage(0);
           }}
         >
+          {statusFilter === 'REJECTED' && (
+            <MotionTabPill layoutId="my-offers-status-tab" className="motion-status-pill" />
+          )}
           Đã từ chối ({rejectedCount})
         </button>
       </div>
@@ -254,19 +267,14 @@ export function MyOffersPage() {
       )}
 
       {/* Cancel Offer Confirmation Modal */}
-      {cancelOfferConfirm && (
-        <div
-          className="modal-backdrop"
-          onClick={() => !cancelMutation.isPending && setCancelOfferConfirm(null)}
-          aria-hidden="true"
-        >
-          <div
-            className="modal-container"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cancel-modal-title"
-          >
+      <MotionModal
+        open={Boolean(cancelOfferConfirm)}
+        onClose={() => !cancelMutation.isPending && setCancelOfferConfirm(null)}
+        ariaLabelledBy="cancel-modal-title"
+        closeOnBackdrop={!cancelMutation.isPending}
+      >
+        {cancelOfferConfirm && (
+          <>
             <button
               type="button"
               className="modal-close-btn"
@@ -320,24 +328,19 @@ export function MyOffersPage() {
                 Đóng
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModal>
 
       {/* Farmer Accept Offer Confirmation Modal */}
-      {acceptOfferConfirm && (
-        <div
-          className="modal-backdrop"
-          onClick={() => !acceptMutation.isPending && setAcceptOfferConfirm(null)}
-          aria-hidden="true"
-        >
-          <div
-            className="modal-container"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="my-accept-modal-title"
-          >
+      <MotionModal
+        open={Boolean(acceptOfferConfirm)}
+        onClose={() => !acceptMutation.isPending && setAcceptOfferConfirm(null)}
+        ariaLabelledBy="my-accept-modal-title"
+        closeOnBackdrop={!acceptMutation.isPending}
+      >
+        {acceptOfferConfirm && (
+          <>
             <button
               type="button"
               className="modal-close-btn"
@@ -384,24 +387,19 @@ export function MyOffersPage() {
                 Đóng
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModal>
 
       {/* Farmer Reject Offer Confirmation Modal */}
-      {rejectOfferConfirm && (
-        <div
-          className="modal-backdrop"
-          onClick={() => !rejectMutation.isPending && setRejectOfferConfirm(null)}
-          aria-hidden="true"
-        >
-          <div
-            className="modal-container"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="my-reject-modal-title"
-          >
+      <MotionModal
+        open={Boolean(rejectOfferConfirm)}
+        onClose={() => !rejectMutation.isPending && setRejectOfferConfirm(null)}
+        ariaLabelledBy="my-reject-modal-title"
+        closeOnBackdrop={!rejectMutation.isPending}
+      >
+        {rejectOfferConfirm && (
+          <>
             <button
               type="button"
               className="modal-close-btn"
@@ -442,9 +440,9 @@ export function MyOffersPage() {
                 Đóng
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MotionModal>
     </div>
   );
 }

@@ -47,6 +47,8 @@
   border-radius: 12px;
 }
 .notification-tabs button {
+  position: relative;
+  isolation: isolate;
   border: 0;
   background: transparent;
   color: #607267;
@@ -56,10 +58,9 @@
   min-height: 44px;
 }
 .notification-tabs button[aria-pressed='true'] {
-  background: white;
+  background: transparent;
   color: #246b45;
   font-weight: 650;
-  box-shadow: 0 2px 5px #16473510;
 }
 .notification-filters label {
   font-size: 11px;

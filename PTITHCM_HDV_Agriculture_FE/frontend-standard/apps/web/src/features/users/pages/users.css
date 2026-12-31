@@ -206,6 +206,8 @@ select:focus-visible {
   gap: 12px;
 }
 .user-kpi-tile {
+  position: relative;
+  isolation: isolate;
   display: grid;
   gap: 4px;
   justify-items: start;
@@ -240,8 +242,8 @@ select:focus-visible {
   color: #885b17;
 }
 .user-kpi-tile.is-selected {
-  background: #eaf4ec;
-  border-color: #246b45;
+  background: transparent;
+  border-color: transparent;
 }
 @media (hover: hover) and (pointer: fine) {
   .user-kpi-tile:hover {

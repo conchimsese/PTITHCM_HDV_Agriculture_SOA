@@ -1,8 +1,10 @@
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import type { CreateOfferRequest, ListingDTO, OfferDTO } from '@agri/contracts';
 import { tradingApi } from '../../../shared/api/runtime';
+import { EASE_OUT, MotionModal } from '../../../shared/motion/primitives';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import {
   formatArea,
@@ -20,6 +22,7 @@ interface QuickOfferModalProps {
 
 export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOfferModalProps) {
   const queryClient = useQueryClient();
+  const reduce = useReducedMotion();
   const [createdOffer, setCreatedOffer] = useState<OfferDTO | null>(null);
   const [offeredPriceInput, setOfferedPriceInput] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -58,8 +61,6 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
     },
   });
 
-  if (!isOpen || !listing) return null;
-
   const handleClose = () => {
     setCreatedOffer(null);
     setErrorMessage(null);
@@ -82,6 +83,7 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!listing) return;
     setErrorMessage(null);
 
     let cleanPrice = offeredPriceInput.trim();
@@ -101,14 +103,16 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
   };
 
   // Compare diff between offered and expected price
-  const expectedNum = parseFloat(listing.expectedPrice) || 0;
+  const expectedNum = listing ? parseFloat(listing.expectedPrice) || 0 : 0;
   const offeredNum = parseFloat(offeredPriceInput) || 0;
   const priceDiffPct =
     expectedNum > 0 && offeredNum > 0
       ? Math.round(((offeredNum - expectedNum) / expectedNum) * 100)
       : 0;
-  const expectedPerKg = formatPricePerKg(listing.expectedPrice, listing.estimatedYield);
-  const offeredPerKg = formatPricePerKg(offeredPriceInput, listing.estimatedYield);
+  const expectedPerKg = listing
+    ? formatPricePerKg(listing.expectedPrice, listing.estimatedYield)
+    : '';
+  const offeredPerKg = listing ? formatPricePerKg(offeredPriceInput, listing.estimatedYield) : '';
   const applyPriceRatio = (ratio: number) => {
     if (expectedNum <= 0) return;
     setOfferedPriceInput(String(Math.round(expectedNum * ratio)));
@@ -116,25 +120,33 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
   };
 
   return (
-    <div className="modal-backdrop" onClick={handleClose}>
-      <div
-        className="modal-container"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
-      >
-        <button
-          type="button"
-          className="modal-close-btn"
-          onClick={handleClose}
-          aria-label="Đóng hộp thoại"
-        >
-          <UiIcon name="close" size={18} />
-        </button>
+    <MotionModal
+      open={Boolean(isOpen && listing)}
+      onClose={handleClose}
+      ariaLabelledBy="modal-title"
+      closeOnBackdrop={!offerMutation.isPending}
+    >
+      {listing && (
+        <>
+          <button
+            type="button"
+            className="modal-close-btn"
+            onClick={handleClose}
+            aria-label="Đóng hộp thoại"
+          >
+            <UiIcon name="close" size={18} />
+          </button>
 
-        {createdOffer ? (
-          <div className="offer-success-view">
+          <AnimatePresence mode="wait">
+            {createdOffer ? (
+              <motion.div
+                key="success"
+                className="offer-success-view"
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.98 }}
+                transition={{ duration: reduce ? 0.12 : 0.2, ease: EASE_OUT }}
+              >
             <span className="success-icon" aria-hidden="true">
               <UiIcon name="check" size={28} />
             </span>
@@ -167,9 +179,17 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
                 Tiếp tục xem thị trường
               </button>
             </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="offer-form">
+            </motion.div>
+          ) : (
+            <motion.form
+              key="form"
+              onSubmit={handleSubmit}
+              className="offer-form"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: reduce ? 0.12 : 0.18, ease: EASE_OUT }}
+            >
             <div className="modal-header">
               <span className="modal-leaf" aria-hidden="true">
                 <UiIcon name="rice" size={22} />
@@ -330,9 +350,11 @@ export function QuickOfferModal({ listing, isOpen, onClose, onSuccess }: QuickOf
                 Hủy bỏ
               </button>
             </div>
-          </form>
-        )}
-      </div>
-    </div>
+            </motion.form>
+          )}
+          </AnimatePresence>
+        </>
+      )}
+    </MotionModal>
   );
 }

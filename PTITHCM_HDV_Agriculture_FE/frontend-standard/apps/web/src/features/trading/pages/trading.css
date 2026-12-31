@@ -219,6 +219,8 @@
 }
 
 .status-tab {
+  position: relative;
+  isolation: isolate;
   background: none;
   border: none;
   padding: 8px 16px;
@@ -244,7 +246,7 @@
 }
 
 .status-tab.active {
-  background-color: #246b45;
+  background-color: transparent;
   color: #ffffff;
   font-weight: 600;
 }

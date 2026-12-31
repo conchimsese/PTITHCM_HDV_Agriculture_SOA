@@ -161,6 +161,18 @@
   padding: 12px 14px;
   border-radius: 12px;
 }
+.service-app button.admin-dispute-tab {
+  position: relative;
+  isolation: isolate;
+  background: #fff;
+  color: #164735;
+  border-color: #c9d8cd;
+}
+.service-app button.admin-dispute-tab.is-active {
+  background: transparent;
+  color: #ffffff;
+  border-color: transparent;
+}
 .service-app .visually-hidden {
   position: absolute;
   width: 1px;
