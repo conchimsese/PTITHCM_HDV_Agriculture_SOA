@@ -126,7 +126,7 @@ function LiveAdminDashboard() {
               trên thị trường lúa.
             </p>
             <div className="admin-hero-actions">
-              <Link className="admin-btn-primary" to="/quan-ly-tai-khoan">
+              <Link className="admin-btn-secondary" to="/quan-ly-tai-khoan">
                 <UiIcon name="accounts" size={18} />
                 Quản lý tài khoản
               </Link>

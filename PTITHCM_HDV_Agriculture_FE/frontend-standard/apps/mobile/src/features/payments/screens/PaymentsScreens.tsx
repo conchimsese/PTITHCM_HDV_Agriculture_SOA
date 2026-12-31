@@ -252,10 +252,7 @@ export function PaymentsScreen() {
               onChangeText={setFilingNote}
             />
             {filingError || adminOpenDispute.error ? (
-              <Banner
-                message={filingError || adminOpenDispute.error?.message || ''}
-                tone="error"
-              />
+              <Banner message={filingError || adminOpenDispute.error?.message || ''} tone="error" />
             ) : null}
             <Action
               title={adminOpenDispute.isPending ? 'Đang mở hồ sơ…' : 'Tạo hồ sơ thay mặt'}
@@ -741,30 +738,30 @@ export function DisputeDetailScreen() {
   const evidenceItems = evidence.data?.pages.flatMap((p) => p.items) ?? [];
   const canReviewOrHandover = Boolean(
     isAdmin &&
-      dispute &&
-      (dispute.status === 'OPEN' ||
-        (dispute.status === 'UNDER_REVIEW' && dispute.assignedAdminId !== session.accountId)),
+    dispute &&
+    (dispute.status === 'OPEN' ||
+      (dispute.status === 'UNDER_REVIEW' && dispute.assignedAdminId !== session.accountId)),
   );
   const canDecide = Boolean(
     isAdmin &&
-      dispute &&
-      dispute.status === 'UNDER_REVIEW' &&
-      dispute.assignedAdminId === session.accountId,
+    dispute &&
+    dispute.status === 'UNDER_REVIEW' &&
+    dispute.assignedAdminId === session.accountId,
   );
   const canShowReversal = Boolean(
     isAdmin &&
-      dispute &&
-      dispute.status === 'RESOLVED' &&
-      dispute.decision &&
-      !dispute.reversal &&
-      (dispute.decisionVersion ?? 1) === 1,
+    dispute &&
+    dispute.status === 'RESOLVED' &&
+    dispute.decision &&
+    !dispute.reversal &&
+    (dispute.decisionVersion ?? 1) === 1,
   );
   const canForceComplete = Boolean(
     isAdmin &&
-      dispute &&
-      dispute.status === 'RESOLVED' &&
-      dispute.outcome === 'NO_VIOLATION' &&
-      dispute.assignedAdminId === session.accountId,
+    dispute &&
+    dispute.status === 'RESOLVED' &&
+    dispute.outcome === 'NO_VIOLATION' &&
+    dispute.assignedAdminId === session.accountId,
   );
   const activeViolations =
     outcome === 'FARMER_VIOLATION'

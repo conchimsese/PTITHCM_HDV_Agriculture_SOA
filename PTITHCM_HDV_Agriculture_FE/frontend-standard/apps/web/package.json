@@ -10,13 +10,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@agri/api-client": "0.1.0",
+    "@agri/contracts": "0.1.0",
+    "@agri/design-tokens": "0.1.0",
+    "@tanstack/react-query": "5.105.1",
+    "motion": "^15.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-router-dom": "7.18.5",
-    "@tanstack/react-query": "5.105.1",
-    "@agri/contracts": "0.1.0",
-    "@agri/api-client": "0.1.0",
-    "@agri/design-tokens": "0.1.0"
+    "react-router-dom": "7.18.5"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

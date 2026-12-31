@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -10,6 +11,7 @@ import {
   type AccountFilters,
   type AccountStatus,
 } from '@agri/contracts';
+import { EASE_OUT, MotionTabPill } from '../../../shared/motion/primitives';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { formatDate } from '../../../shared/utils/formatters';
 import { Avatar } from '../components/Avatar';
@@ -26,6 +28,7 @@ function statusClass(status: AccountStatus): string {
 
 export function AccountsPage() {
   const session = useSession();
+  const reduce = useReducedMotion();
   const [filters, setFilters] = useState<AccountFilters>({ page: 0 });
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
@@ -114,6 +117,9 @@ export function AccountsPage() {
             >
               <small>{tile.label}</small>
               <strong>{tile.value}</strong>
+              {isSelected && (
+                <MotionTabPill layoutId="admin-accounts-kpi-active" className="motion-kpi-pill" />
+              )}
             </button>
           );
         })}
@@ -264,19 +270,34 @@ export function AccountsPage() {
           )}
         </div>
 
-        {create && (
-          <section className="user-card user-detail-panel">
-            <div className="user-page-heading">
-              <h2>Tạo tài khoản</h2>
-              <button onClick={() => setCreate(false)}>Đóng</button>
-            </div>
-            <CreateAccountForm />
-          </section>
-        )}
-
-        {selected && session?.role === 'ADMIN' && (
-          <AccountDetail key={selected} id={selected} close={() => setSelected('')} />
-        )}
+        <AnimatePresence mode="wait">
+          {create ? (
+            <motion.section
+              key="create"
+              className="user-card user-detail-panel"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, x: 10 }}
+              transition={{ duration: reduce ? 0.12 : 0.21, ease: EASE_OUT }}
+            >
+              <div className="user-page-heading">
+                <h2>Tạo tài khoản</h2>
+                <button onClick={() => setCreate(false)}>Đóng</button>
+              </div>
+              <CreateAccountForm />
+            </motion.section>
+          ) : selected && session?.role === 'ADMIN' ? (
+            <motion.div
+              key={selected}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, x: 14 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, x: 10 }}
+              transition={{ duration: reduce ? 0.12 : 0.21, ease: EASE_OUT }}
+            >
+              <AccountDetail id={selected} close={() => setSelected('')} />
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </div>
     </UserLayout>
   );

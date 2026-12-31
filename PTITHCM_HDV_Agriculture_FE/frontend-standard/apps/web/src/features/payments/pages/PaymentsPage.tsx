@@ -14,6 +14,7 @@ import { ApiError, type DisputeDecisionBody } from '@agri/api-client';
 import type { DepositItem, DisputeItem } from '@agri/contracts';
 import { paymentsApi } from '../../../shared/api/modules';
 import { useAccount } from '../../../shared/hooks/useAccount';
+import { MotionDisclosure, MotionTabPill } from '../../../shared/motion/primitives';
 import { PrivateImage } from '../../../shared/ui/PrivateImage';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { formatDate, formatVND, humanizeSystemText } from '../../../shared/utils/formatters';
@@ -1518,7 +1519,11 @@ export function DisputePage() {
     (d.status === 'OPEN' ||
       (d.status === 'UNDER_REVIEW' && d.assignedAdminId !== session?.accountId));
   const canShowReversalSection =
-    isAdmin && d.status === 'RESOLVED' && Boolean(d.decision) && !d.reversal && (d.decisionVersion ?? 1) === 1;
+    isAdmin &&
+    d.status === 'RESOLVED' &&
+    Boolean(d.decision) &&
+    !d.reversal &&
+    (d.decisionVersion ?? 1) === 1;
   const canForceComplete =
     isAdmin &&
     d.status === 'RESOLVED' &&
@@ -1833,8 +1838,12 @@ export function DisputePage() {
                   setAdminEvidenceSource(e.target.value === 'trader' ? 'trader' : 'farmer')
                 }
               >
-                {d.farmerId && <option value="farmer">Nông dân ({d.farmerId.slice(-6).toUpperCase()})</option>}
-                {d.traderId && <option value="trader">Thương lái ({d.traderId.slice(-6).toUpperCase()})</option>}
+                {d.farmerId && (
+                  <option value="farmer">Nông dân ({d.farmerId.slice(-6).toUpperCase()})</option>
+                )}
+                {d.traderId && (
+                  <option value="trader">Thương lái ({d.traderId.slice(-6).toUpperCase()})</option>
+                )}
               </select>
             </label>
             <label>
@@ -1849,7 +1858,9 @@ export function DisputePage() {
             <label className="file-upload-btn">
               <UiIcon name="camera" size={18} />
               <span>
-                {upload.isPending ? 'Đang tải ảnh bằng chứng…' : 'Tải lên ảnh bằng chứng (PNG/JPG/WebP)'}
+                {upload.isPending
+                  ? 'Đang tải ảnh bằng chứng…'
+                  : 'Tải lên ảnh bằng chứng (PNG/JPG/WebP)'}
               </span>
               <input
                 className="visually-hidden"
@@ -2216,11 +2227,14 @@ export function DisputePage() {
           </div>
           {forceCompleteMutation.isSuccess && forceCompleteMutation.data && (
             <p className="success-banner" role="status" style={{ marginTop: '12px' }}>
-              Đã hoàn tất hợp đồng HĐ-{forceCompleteMutation.data.contractId.slice(-6).toUpperCase()}{' '}
-              · Trạng thái cọc: {depositStatusLabels[forceCompleteMutation.data.depositStatus] ?? forceCompleteMutation.data.depositStatus}.
+              Đã hoàn tất hợp đồng HĐ-
+              {forceCompleteMutation.data.contractId.slice(-6).toUpperCase()} · Trạng thái cọc:{' '}
+              {depositStatusLabels[forceCompleteMutation.data.depositStatus] ??
+                forceCompleteMutation.data.depositStatus}
+              .
             </p>
           )}
-          {completeOpen && (
+          <MotionDisclosure open={completeOpen} panelKey="admin-complete-form">
             <form
               noValidate
               style={{ marginTop: '14px' }}
@@ -2306,12 +2320,10 @@ export function DisputePage() {
                 </p>
               )}
               <button disabled={forceCompleteMutation.isPending}>
-                {forceCompleteMutation.isPending
-                  ? 'Đang hoàn tất…'
-                  : 'Xác nhận hoàn tất hợp đồng'}
+                {forceCompleteMutation.isPending ? 'Đang hoàn tất…' : 'Xác nhận hoàn tất hợp đồng'}
               </button>
             </form>
-          )}
+          </MotionDisclosure>
         </section>
       )}
     </>
@@ -2419,7 +2431,7 @@ function AdminDisputesWorkspace({
           )}
         </form>
 
-        {openFiling && (
+        <MotionDisclosure open={openFiling} panelKey="admin-open-filing-form">
           <form
             noValidate
             style={{
@@ -2506,7 +2518,7 @@ function AdminDisputesWorkspace({
               {filingMutation.isPending ? 'Đang mở hồ sơ…' : 'Tạo hồ sơ tranh chấp thay mặt'}
             </button>
           </form>
-        )}
+        </MotionDisclosure>
       </section>
 
       <section className="panel">
@@ -2532,18 +2544,27 @@ function AdminDisputesWorkspace({
             { value: 'OPEN', label: 'Chờ tiếp nhận' },
             { value: 'UNDER_REVIEW', label: 'Đang xem xét' },
             { value: 'RESOLVED', label: 'Đã giải quyết' },
-          ].map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={adminStatus === tab.value}
-              className={adminStatus === tab.value ? '' : 'secondary'}
-              onClick={() => setAdminStatus(tab.value)}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ].map((tab) => {
+            const active = adminStatus === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`admin-dispute-tab${active ? ' is-active' : ''}`}
+                onClick={() => setAdminStatus(tab.value)}
+              >
+                {active && (
+                  <MotionTabPill
+                    layoutId="admin-disputes-status-tab"
+                    className="motion-dispute-tab-pill"
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         {adminDisputes.isPending && <p role="status">Đang tải danh sách tranh chấp…</p>}

@@ -87,8 +87,8 @@ a:focus-visible {
   scrollbar-color: rgba(20, 59, 44, 0.22) transparent;
   z-index: 1;
   transition:
-    right 0.6s ease-in-out 1.2s,
-    visibility 0s 1s;
+    right 0.34s cubic-bezier(0.65, 0, 0.35, 1) 0.6s,
+    visibility 0s 0.5s;
 }
 
 .auth-shell.is-register .auth-form-box {
@@ -140,7 +140,7 @@ a:focus-visible {
     linear-gradient(135deg, #143b2c 0%, #1e6640 52%, #13402a 100%);
   border-radius: 150px;
   z-index: 2;
-  transition: left 1.8s ease-in-out;
+  transition: left 0.96s cubic-bezier(0.65, 0, 0.35, 1);
   box-shadow: 0 18px 48px rgba(16, 48, 36, 0.24);
 }
 
@@ -163,33 +163,33 @@ a:focus-visible {
   z-index: 3;
   pointer-events: auto;
   transition:
-    left 0.6s ease-in-out,
-    right 0.6s ease-in-out,
-    top 0.6s ease-in-out,
-    bottom 0.6s ease-in-out;
+    left 0.34s cubic-bezier(0.65, 0, 0.35, 1),
+    right 0.34s cubic-bezier(0.65, 0, 0.35, 1),
+    top 0.34s cubic-bezier(0.65, 0, 0.35, 1),
+    bottom 0.34s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .auth-toggle-panel.auth-toggle-left {
   left: 0;
-  transition-delay: 1.2s;
+  transition-delay: 0.6s;
 }
 
 .auth-shell.is-register .auth-toggle-panel.auth-toggle-left {
   left: -50%;
   pointer-events: none;
-  transition-delay: 0.6s;
+  transition-delay: 0.28s;
 }
 
 .auth-toggle-panel.auth-toggle-right {
   right: -50%;
   pointer-events: none;
-  transition-delay: 0.6s;
+  transition-delay: 0.28s;
 }
 
 .auth-shell.is-register .auth-toggle-panel.auth-toggle-right {
   right: 0;
   pointer-events: auto;
-  transition-delay: 1.2s;
+  transition-delay: 0.6s;
 }
 
 .toggle-brand {
@@ -1095,8 +1095,8 @@ fieldset {
     height: 76%;
     padding: 20px 20px 22px;
     transition:
-      bottom 0.6s ease-in-out 1.2s,
-      visibility 0s 1s;
+      bottom 0.34s cubic-bezier(0.65, 0, 0.35, 1) 0.6s,
+      visibility 0s 0.5s;
   }
 
   .auth-form-box.auth-form-register {
@@ -1114,7 +1114,7 @@ fieldset {
     width: 100%;
     height: 300%;
     border-radius: 18vw;
-    transition: top 1.8s ease-in-out;
+    transition: top 0.96s cubic-bezier(0.65, 0, 0.35, 1);
   }
 
   .auth-shell.is-register .auth-toggle-box::before {
@@ -1131,13 +1131,13 @@ fieldset {
   .auth-toggle-panel.auth-toggle-left {
     left: 0;
     top: 0;
-    transition-delay: 1.2s;
+    transition-delay: 0.6s;
   }
 
   .auth-shell.is-register .auth-toggle-panel.auth-toggle-left {
     left: 0;
     top: -24%;
-    transition-delay: 0.6s;
+    transition-delay: 0.28s;
   }
 
   .auth-toggle-panel.auth-toggle-right {
@@ -1145,13 +1145,13 @@ fieldset {
     left: 0;
     right: 0;
     bottom: -24%;
-    transition-delay: 0.6s;
+    transition-delay: 0.28s;
   }
 
   .auth-shell.is-register .auth-toggle-panel.auth-toggle-right {
     right: 0;
     bottom: 0;
-    transition-delay: 1.2s;
+    transition-delay: 0.6s;
   }
 
   .toggle-brand {

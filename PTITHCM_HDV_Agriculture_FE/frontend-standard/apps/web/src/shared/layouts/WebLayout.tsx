@@ -1,4 +1,6 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { useConversations } from '../../features/chat/hooks/useConversations';
+import { EASE_OUT, MotionTabPill } from '../motion/primitives';
 import { UiIcon } from '../ui/UiIcon';
 import { useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
@@ -163,32 +165,36 @@ export function WebLayout() {
   const unreadCount = !session.isDemo ? (unread.data?.count ?? 0) : 0;
   const primary = primaryByRole[role].filter((id) => modules.some((item) => item.id === id));
 
-  const primaryLinks = primary.map((id) => {
-    const active = isModuleActive(id, role, pathname, search);
-    return (
-      <Link
-        key={id}
-        to={modulePathMap[id]}
-        aria-current={active ? 'page' : undefined}
-        className={active ? 'active' : undefined}
-      >
-        <UiIcon name={id} />
-        <span>{primaryLabels[id]}</span>
-        {id === 'chat' && hasUnreadChat && (
-          <span
-            className="chat-unread-dot"
-            aria-label={`${unreadChatTotal} tin nhắn chưa đọc`}
-            title={`${unreadChatTotal} tin nhắn chưa đọc`}
-          />
-        )}
-        {id === 'notifications' && unreadCount > 0 && (
-          <span className="nav-unread-pill" aria-label={`${unreadCount} thông báo chưa đọc`}>
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </span>
-        )}
-      </Link>
-    );
-  });
+  const renderPrimaryLinks = (pillLayoutId?: string) =>
+    primary.map((id) => {
+      const active = isModuleActive(id, role, pathname, search);
+      return (
+        <Link
+          key={id}
+          to={modulePathMap[id]}
+          aria-current={active ? 'page' : undefined}
+          className={active ? 'active' : undefined}
+        >
+          {active && pillLayoutId && (
+            <MotionTabPill layoutId={pillLayoutId} className="motion-nav-pill" />
+          )}
+          <UiIcon name={id} />
+          <span>{primaryLabels[id]}</span>
+          {id === 'chat' && hasUnreadChat && (
+            <span
+              className="chat-unread-dot"
+              aria-label={`${unreadChatTotal} tin nhắn chưa đọc`}
+              title={`${unreadChatTotal} tin nhắn chưa đọc`}
+            />
+          )}
+          {id === 'notifications' && unreadCount > 0 && (
+            <span className="nav-unread-pill" aria-label={`${unreadCount} thông báo chưa đọc`}>
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
+          )}
+        </Link>
+      );
+    });
 
   return (
     <div className={isFullFrameChat ? 'workspace-shell workspace-shell--chat' : 'workspace-shell'}>
@@ -206,7 +212,7 @@ export function WebLayout() {
             </div>
           </Link>
           <nav className="workspace-top-nav" aria-label="Điều hướng chính">
-            {primaryLinks}
+            {renderPrimaryLinks('web-top-nav-pill')}
           </nav>
           <div className="workspace-session">
             {!session.isDemo && (
@@ -280,13 +286,19 @@ export function WebLayout() {
       <div
         className={isFullFrameChat ? 'workspace-frame workspace-frame--chat' : 'workspace-frame'}
       >
-        {menuOpen && (
-          <div
-            className="workspace-menu-backdrop"
-            aria-hidden="true"
-            onClick={() => setMenuOpen(false)}
-          />
-        )}
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.div
+              className="workspace-menu-backdrop"
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              onClick={() => setMenuOpen(false)}
+            />
+          )}
+        </AnimatePresence>
         <aside id="workspace-menu" className={menuOpen ? 'workspace-menu open' : 'workspace-menu'}>
           <nav aria-label="Khu vực làm việc">
             {(role === 'ADMIN' ? adminSidebarGroups : defaultSidebarGroups).map((group) => {
@@ -307,6 +319,12 @@ export function WebLayout() {
                         className={active ? 'active' : undefined}
                         onClick={() => setMenuOpen(false)}
                       >
+                        {active && (
+                          <MotionTabPill
+                            layoutId="web-sidebar-active-pill"
+                            className="motion-sidebar-pill"
+                          />
+                        )}
                         <UiIcon name={id} />
                         <span>{label}</span>
                         {id === 'chat' && hasUnreadChat && (
@@ -341,7 +359,7 @@ export function WebLayout() {
         </main>
       </div>
       <nav className="workspace-mobile-nav" aria-label="Điều hướng điện thoại">
-        {primaryLinks}
+        {renderPrimaryLinks()}
       </nav>
     </div>
   );

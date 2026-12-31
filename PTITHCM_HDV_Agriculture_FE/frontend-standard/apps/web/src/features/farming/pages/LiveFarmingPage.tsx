@@ -11,6 +11,7 @@ import {
   workTypeLabels,
 } from '../api/farmingApi';
 import { formatArea, formatYield } from '../../../shared/utils/formatters';
+import { MotionDisclosure } from '../../../shared/motion/primitives';
 import './farming.css';
 
 type Page = 'plots' | 'journal' | 'costs';
@@ -96,82 +97,77 @@ export function LiveFarmingPage({ page, accountId }: { page: Page; accountId: st
           </button>
         )}
       </header>
-      <div id="new-plot-form" hidden={page !== 'plots' || !addingPlot}>
-        {page === 'plots' && addingPlot && (
-          <FarmingForm
-            title="Thêm thửa ruộng mới"
-            defaultOpen
-            busy={save.isPending}
-            submit={async (fields) => {
-              await save.mutateAsync({
-                path: '/api/v1/plots',
-                body: {
-                  name: String(fields.name ?? '').trim(),
-                  area: Number(fields.area),
-                  location: String(fields.location ?? '').trim(),
-                  latitude: Number(fields.latitude),
-                  longitude: Number(fields.longitude),
-                },
-              });
-              setSuccessMsg('Đã thêm thửa ruộng mới.');
-              setAddingPlot(false);
-            }}
-          >
+      <MotionDisclosure
+        open={page === 'plots' && addingPlot}
+        id="new-plot-form"
+        panelKey="new-plot"
+      >
+        <FarmingForm
+          title="Thêm thửa ruộng mới"
+          defaultOpen
+          busy={save.isPending}
+          submit={async (fields) => {
+            await save.mutateAsync({
+              path: '/api/v1/plots',
+              body: {
+                name: String(fields.name ?? '').trim(),
+                area: Number(fields.area),
+                location: String(fields.location ?? '').trim(),
+                latitude: Number(fields.latitude),
+                longitude: Number(fields.longitude),
+              },
+            });
+            setSuccessMsg('Đã thêm thửa ruộng mới.');
+            setAddingPlot(false);
+          }}
+        >
+          <label>
+            Tên ruộng
+            <input name="name" required maxLength={100} placeholder="Ví dụ: Ruộng Gò Công Đông" />
+          </label>
+          <div className="farm-form-row">
             <label>
-              Tên ruộng
-              <input name="name" required maxLength={100} placeholder="Ví dụ: Ruộng Gò Công Đông" />
+              Diện tích (m²)
+              <input name="area" required type="number" min="0.01" step="any" placeholder="5000" />
             </label>
-            <div className="farm-form-row">
-              <label>
-                Diện tích (m²)
-                <input
-                  name="area"
-                  required
-                  type="number"
-                  min="0.01"
-                  step="any"
-                  placeholder="5000"
-                />
-              </label>
-              <label>
-                Địa điểm
-                <input
-                  name="location"
-                  required
-                  maxLength={255}
-                  placeholder="Xã Tân Trung, Tiền Giang"
-                />
-              </label>
-            </div>
-            <div className="farm-form-row">
-              <label>
-                Vĩ độ
-                <input
-                  name="latitude"
-                  required
-                  type="number"
-                  min="-90"
-                  max="90"
-                  step="any"
-                  defaultValue="10.36"
-                />
-              </label>
-              <label>
-                Kinh độ
-                <input
-                  name="longitude"
-                  required
-                  type="number"
-                  min="-180"
-                  max="180"
-                  step="any"
-                  defaultValue="106.67"
-                />
-              </label>
-            </div>
-          </FarmingForm>
-        )}
-      </div>
+            <label>
+              Địa điểm
+              <input
+                name="location"
+                required
+                maxLength={255}
+                placeholder="Xã Tân Trung, Tiền Giang"
+              />
+            </label>
+          </div>
+          <div className="farm-form-row">
+            <label>
+              Vĩ độ
+              <input
+                name="latitude"
+                required
+                type="number"
+                min="-90"
+                max="90"
+                step="any"
+                defaultValue="10.36"
+              />
+            </label>
+            <label>
+              Kinh độ
+              <input
+                name="longitude"
+                required
+                type="number"
+                min="-180"
+                max="180"
+                step="any"
+                defaultValue="106.67"
+              />
+            </label>
+          </div>
+        </FarmingForm>
+      </MotionDisclosure>
 
       {successMsg && (
         <p className="farm-success" role="status">

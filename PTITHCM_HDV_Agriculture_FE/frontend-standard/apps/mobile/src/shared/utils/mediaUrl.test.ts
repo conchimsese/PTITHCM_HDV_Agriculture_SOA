@@ -52,7 +52,10 @@ describe('mobile mediaUrl utilities', () => {
         '/api/v1/conversations/a/media/b',
       );
       expect(
-        extractGatewayApiPath('http://localhost:8080/api/v1/conversations/a/media/b?x=1', gatewayUrl),
+        extractGatewayApiPath(
+          'http://localhost:8080/api/v1/conversations/a/media/b?x=1',
+          gatewayUrl,
+        ),
       ).toBe('/api/v1/conversations/a/media/b?x=1');
       expect(
         extractGatewayApiPath('http://192.168.1.172:8090/api/v1/users/me/avatar', gatewayUrl),
@@ -60,7 +63,9 @@ describe('mobile mediaUrl utilities', () => {
     });
 
     it('returns null for external URLs', () => {
-      expect(extractGatewayApiPath('https://cdn.example.com/api/v1/fake.jpg', gatewayUrl)).toBeNull();
+      expect(
+        extractGatewayApiPath('https://cdn.example.com/api/v1/fake.jpg', gatewayUrl),
+      ).toBeNull();
     });
   });
 
