@@ -1034,6 +1034,7 @@
   width: 40px;
   height: 40px;
   padding: 0;
+  overflow: hidden;
   border-radius: 999px;
   border: 1px solid var(--v5-brand-border, #c5dfcc);
   background: var(--v5-brand-soft, #eaf4ec);
@@ -1046,6 +1047,17 @@
   transition:
     border-color 150ms var(--ease-out),
     box-shadow 150ms var(--ease-out);
+}
+
+.workspace-nav-avatar-img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  object-position: center 25%;
+  display: block;
+  border-radius: 50%;
 }
 
 .workspace-nav-avatar-btn::-webkit-details-marker {

@@ -6,7 +6,7 @@ import { MessagesPopoverContent } from '../../features/chat/components/MessagesD
 import { useConversations } from '../../features/chat/hooks/useConversations';
 import { NotificationsPopoverContent } from '../../features/notifications/components/NotificationsPopover';
 import { useUnreadCount } from '../../features/notifications/hooks/useNotifications';
-import { useMyProfile } from '../../features/users/hooks/useUsers';
+import { useAvatarUrl, useMyProfile } from '../../features/users/hooks/useUsers';
 import { useLogout, useSession } from '../hooks/useAuth';
 import { EASE_OUT, MotionTabPill } from '../motion/primitives';
 import { UiIcon } from '../ui/UiIcon';
@@ -149,6 +149,7 @@ export function WebLayout() {
   const session = useSession();
   const logout = useLogout();
   const profileQuery = useMyProfile();
+  const navAvatar = useAvatarUrl(profileQuery.data?.profile?.avatarUrl);
   const [signingOut, setSigningOut] = useState(false);
   const rooms = useConversations();
   const unreadChatTotal = (rooms.data?.pages.flatMap((page) => page.data) ?? []).reduce(
@@ -525,7 +526,15 @@ export function WebLayout() {
               title="Tài khoản"
               onClick={() => setOpenMenu((prev) => (prev === 'account' ? null : 'account'))}
             >
-              {initials}
+              {navAvatar.url ? (
+                <img
+                  src={navAvatar.url}
+                  alt={`Ảnh đại diện ${displayName}`}
+                  className="workspace-nav-avatar-img"
+                />
+              ) : (
+                initials
+              )}
             </button>
 
             {/* Single persistent Popover shell: switching Messages <-> Notifications keeps exact coordinates */}
