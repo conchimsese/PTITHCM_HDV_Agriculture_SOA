@@ -223,4 +223,45 @@ describe('authApi & single-flight refresh', () => {
     expect(both.email).toBe('farmerc@gmail.com');
     expect(both.verificationChannel).toBe('EMAIL');
   });
+
+  it('calls forgotPassword and resetPassword without Authorization header', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 202 }))
+      .mockResolvedValueOnce(Response.json({ status: 'PASSWORD_RESET' }));
+    const http = createApiClient({
+      baseUrl: 'https://gateway.example.test',
+      getAccessToken: () => 'should-not-send',
+      fetchImpl,
+    });
+    const authApi = createAuthApi(http);
+
+    await authApi.forgotPassword('farmer@example.com');
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      1,
+      'https://gateway.example.test/api/v1/auth/forgot-password',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ destination: 'farmer@example.com' }),
+        credentials: 'omit',
+      }),
+    );
+    expect(fetchImpl.mock.calls[0][1]?.headers).not.toHaveProperty('Authorization');
+
+    await authApi.resetPassword('farmer@example.com', '123456', 'NewPass@123');
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      2,
+      'https://gateway.example.test/api/v1/auth/reset-password',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          destination: 'farmer@example.com',
+          otp: '123456',
+          newPassword: 'NewPass@123',
+        }),
+        credentials: 'omit',
+      }),
+    );
+    expect(fetchImpl.mock.calls[1][1]?.headers).not.toHaveProperty('Authorization');
+  });
 });

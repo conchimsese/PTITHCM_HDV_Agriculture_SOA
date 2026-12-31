@@ -117,6 +117,44 @@ public final class AuthDtos {
         @Override public String toString() { return "Resend[redacted]"; }
     }
 
+    public record ForgotPassword(@Size(max=254) String email,
+                                 @Size(max=20) String phone,
+                                 @Size(max=254) String destination,
+                                 @Size(max=10) String channel) {
+        public ForgotPassword {
+            email = normalizeNullable(email);
+            phone = normalizePhone(phone);
+            destination = resolveDestination(destination, phone, email);
+            channel = channel == null || channel.isBlank() ? null : channel.trim().toUpperCase(Locale.ROOT);
+        }
+        public ForgotPassword(String destination) {
+            this(null, null, destination, null);
+        }
+        public String resolvedDestination() {
+            return resolveDestination(destination, phone, email);
+        }
+        @Override public String toString() { return "ForgotPassword[redacted]"; }
+    }
+
+    public record ResetPassword(@Size(max=254) String email,
+                                @Size(max=20) String phone,
+                                @Size(max=254) String destination,
+                                @NotNull @Pattern(regexp="[0-9]{6}") String otp,
+                                @NotNull @Size(max=72) String newPassword) {
+        public ResetPassword {
+            email = normalizeNullable(email);
+            phone = normalizePhone(phone);
+            destination = resolveDestination(destination, phone, email);
+        }
+        public ResetPassword(String destination, String otp, String newPassword) {
+            this(null, null, destination, otp, newPassword);
+        }
+        public String resolvedDestination() {
+            return resolveDestination(destination, phone, email);
+        }
+        @Override public String toString() { return "ResetPassword[redacted]"; }
+    }
+
     public record Login(@NotBlank @Size(min=3,max=254) String username, @NotNull @Size(max=72) String password) {
         public Login { username = normalize(username); }
         @Override public String toString() { return "Login[redacted]"; }

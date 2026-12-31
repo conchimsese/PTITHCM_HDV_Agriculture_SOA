@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { getSession, setSession, setTokenPair, subscribeSession } from '@agri/api-client';
 import type { VerificationChannel } from '@agri/contracts';
 import { authApi, queryClient } from '../../../shared/api/runtime';
+import { MotionModal } from '../../../shared/motion/primitives';
 import { UiIcon } from '../../../shared/ui/UiIcon';
 import { GoogleSignIn } from '../components/GoogleSignIn';
 import './auth.css';
@@ -42,7 +43,9 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
   const [roleChoice, setRoleChoice] = useState<'FARMER' | 'TRADER'>('FARMER');
   const [phoneInput, setPhoneInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [otpInput, setOtpInput] = useState('');
   const [otpFocused, setOtpFocused] = useState(false);
@@ -64,6 +67,7 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
     setVerified(false);
     setShowPassword(false);
     setCooldown(0);
+    setForgotOpen(false);
     setLoginPassword('');
     setPasswordInput('');
     setOtpInput('');
@@ -291,6 +295,8 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                           autoComplete="username"
                           placeholder="SĐT, tên đăng nhập hoặc email"
                           maxLength={254}
+                          value={loginIdentifier}
+                          onChange={(event) => setLoginIdentifier(event.target.value)}
                           required
                         />
                         <span className="input-trailing-icon" aria-hidden="true">
@@ -320,6 +326,19 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
                         </button>
                       </div>
                     </label>
+                    <div className="forgot-password-row">
+                      <button
+                        type="button"
+                        className="forgot-password-link"
+                        onClick={() => {
+                          setError('');
+                          setNotice('');
+                          setForgotOpen(true);
+                        }}
+                      >
+                        Quên mật khẩu?
+                      </button>
+                    </div>
                     <button className="primary-button" type="submit">
                       {busy && !register && <span className="btn-spinner" aria-hidden="true" />}
                       <span>{busy && !register ? 'Đang xử lý…' : 'Đăng nhập'}</span>
@@ -670,6 +689,329 @@ function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
           </div>
         </div>
       </div>
+
+      <ForgotPasswordModal
+        open={forgotOpen}
+        initialDestination={loginIdentifier}
+        onClose={() => setForgotOpen(false)}
+        onSuccess={(dest) => {
+          setForgotOpen(false);
+          setLoginIdentifier(dest);
+          setLoginPassword('');
+          setError('');
+          setNotice('Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.');
+        }}
+      />
     </main>
+  );
+}
+
+function ForgotPasswordModal({
+  open,
+  initialDestination,
+  onClose,
+  onSuccess,
+}: {
+  open: boolean;
+  initialDestination: string;
+  onClose: () => void;
+  onSuccess: (destination: string) => void;
+}) {
+  const [wasOpen, setWasOpen] = useState(open);
+  const [step, setStep] = useState<'request' | 'reset'>('request');
+  const [destination, setDestination] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpFocused, setOtpFocused] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [errorKey, setErrorKey] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [cooldown, setCooldown] = useState(0);
+
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) {
+      setStep('request');
+      setDestination(initialDestination.trim());
+      setOtp('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowPw(false);
+      setError('');
+      setNotice('');
+      setCooldown(0);
+    }
+  }
+
+  useEffect(() => {
+    if (!open || cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [open, cooldown]);
+
+  const strength = passwordStrength(newPassword);
+
+  const showError = (msg: string) => {
+    setError(msg);
+    setErrorKey((k) => k + 1);
+  };
+
+  async function requestOtp(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (busy) return;
+    const raw = destination.trim();
+    if (!isEmail(raw) && !isPhone(raw) && !/^[a-zA-Z0-9_.-]{3,100}$/.test(raw)) {
+      showError('Vui lòng nhập số điện thoại, email hoặc tên đăng nhập hợp lệ.');
+      return;
+    }
+    const normalized = isPhone(raw) ? normalizePhone(raw) : raw.toLowerCase();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await authApi.forgotPassword(normalized);
+      setDestination(normalized);
+      setStep('reset');
+      setOtp('');
+      setCooldown(60);
+      setNotice(
+        'Nếu tài khoản tồn tại và đang hoạt động, mã OTP 6 số đã được gửi (hiệu lực 10 phút).',
+      );
+    } catch (reason) {
+      showError(messageOf(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setError('');
+    setNotice('');
+    if (!/^[0-9]{6}$/.test(otp)) {
+      showError('Vui lòng nhập đủ 6 chữ số OTP.');
+      return;
+    }
+    if (
+      !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/s.test(newPassword) ||
+      new TextEncoder().encode(newPassword).length > 72
+    ) {
+      showError(
+        'Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số, ký tự đặc biệt và tối đa 72 byte.',
+      );
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showError('Mật khẩu nhập lại chưa khớp.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await authApi.resetPassword(destination, otp, newPassword);
+      onSuccess(destination);
+    } catch (reason) {
+      showError(messageOf(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <MotionModal
+      open={open}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      backdropClassName="auth-modal-backdrop"
+      containerClassName="auth-modal-card"
+      ariaLabelledBy="forgot-password-title"
+      closeOnBackdrop={!busy}
+    >
+      <div className="auth-modal-header">
+        <div>
+          <h3 id="forgot-password-title" className="auth-modal-title">
+            {step === 'request' ? 'Quên mật khẩu' : 'Đặt lại mật khẩu'}
+          </h3>
+          <p className="auth-modal-subtitle">
+            {step === 'request'
+              ? 'Nhập SĐT hoặc email đã đăng ký để nhận mã OTP 6 số.'
+              : 'Nhập mã xác minh và tạo mật khẩu mới cho tài khoản.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="auth-modal-close"
+          aria-label="Đóng"
+          disabled={busy}
+          onClick={onClose}
+        >
+          ×
+        </button>
+      </div>
+
+      {error && (
+        <div key={errorKey} className="alert alert-error" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="alert alert-success" role="status">
+          {notice}
+        </div>
+      )}
+
+      {step === 'request' ? (
+        <form onSubmit={(event) => void requestOtp(event)}>
+          <fieldset disabled={busy}>
+            <label className="form-field">
+              SĐT, email hoặc tên đăng nhập
+              <div className="input-with-icon">
+                <input
+                  name="resetDestination"
+                  autoComplete="username"
+                  placeholder="0912345678 hoặc ban@gmail.com"
+                  maxLength={254}
+                  value={destination}
+                  onChange={(event) => setDestination(event.target.value)}
+                  required
+                  autoFocus
+                />
+                <span className="input-trailing-icon" aria-hidden="true">
+                  <UiIcon name="user" size={18} />
+                </span>
+              </div>
+            </label>
+            <button className="primary-button" type="submit">
+              {busy && <span className="btn-spinner" aria-hidden="true" />}
+              <span>{busy ? 'Đang gửi…' : 'Gửi mã OTP'}</span>
+            </button>
+          </fieldset>
+        </form>
+      ) : (
+        <form onSubmit={(event) => void submitReset(event)}>
+          <fieldset disabled={busy}>
+            <div className="forgot-dest-bar">
+              <span>{destination}</span>
+              <button
+                type="button"
+                className="forgot-password-link"
+                onClick={() => {
+                  setStep('request');
+                  setError('');
+                  setNotice('');
+                }}
+              >
+                Đổi tài khoản
+              </button>
+            </div>
+            <div className="otp-field">
+              <label htmlFor="reset-otp-input" className="otp-label">
+                Mã OTP (6 chữ số)
+              </label>
+              <div className={`otp-slots ${otpFocused ? 'is-focused' : ''}`}>
+                {Array.from({ length: 6 }).map((_, idx) => {
+                  const digit = otp[idx] ?? '';
+                  const isActive =
+                    otpFocused && (idx === otp.length || (idx === 5 && otp.length === 6));
+                  return (
+                    <span
+                      key={idx}
+                      className={`otp-slot ${digit ? 'is-filled' : ''} ${isActive ? 'is-active' : ''}`}
+                      aria-hidden="true"
+                    >
+                      {digit ? <span key={`${idx}-${digit}`}>{digit}</span> : null}
+                    </span>
+                  );
+                })}
+                <input
+                  id="reset-otp-input"
+                  name="otp"
+                  className="otp-native-input"
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  onFocus={() => setOtpFocused(true)}
+                  onBlur={() => setOtpFocused(false)}
+                  required
+                  autoFocus
+                />
+              </div>
+            </div>
+            <label className="form-field">
+              Mật khẩu mới
+              <div className="password-input">
+                <input
+                  name="newPassword"
+                  type={showPw ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="Tạo mật khẩu mới"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw(!showPw)}
+                  aria-label={showPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPw}
+                >
+                  {showPw ? 'Ẩn' : 'Hiện'}
+                </button>
+              </div>
+            </label>
+            {newPassword ? (
+              <div className="pw-strength" data-score={strength.score}>
+                <div className="pw-strength-bars" aria-hidden="true">
+                  {[1, 2, 3, 4].map((seg) => (
+                    <span key={seg} className="pw-bar">
+                      <span
+                        className="pw-bar-fill"
+                        style={{ transform: `scaleX(${strength.score >= seg ? 1 : 0})` }}
+                      />
+                    </span>
+                  ))}
+                </div>
+                <span className="pw-strength-label">{strength.label}</span>
+              </div>
+            ) : (
+              <p className="field-hint">
+                Tối thiểu 8 ký tự gồm chữ hoa, thường, số và ký tự đặc biệt.
+              </p>
+            )}
+            <label className="form-field">
+              Nhập lại mật khẩu mới
+              <input
+                name="confirmNewPassword"
+                type={showPw ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder="Nhập lại mật khẩu mới"
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                required
+              />
+            </label>
+            <button className="primary-button" type="submit">
+              {busy && <span className="btn-spinner" aria-hidden="true" />}
+              <span>{busy ? 'Đang cập nhật…' : 'Đặt lại mật khẩu'}</span>
+            </button>
+            <button
+              type="button"
+              className="text-button resend-button"
+              disabled={busy || cooldown > 0}
+              onClick={() => void requestOtp()}
+            >
+              {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : 'Gửi lại mã OTP'}
+            </button>
+          </fieldset>
+        </form>
+      )}
+    </MotionModal>
   );
 }

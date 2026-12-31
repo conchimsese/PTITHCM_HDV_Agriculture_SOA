@@ -197,11 +197,16 @@ function OtpSlots({
 
 export function AuthScreen() {
   const session = useSession();
-  const [mode, setMode] = useState<'login' | 'register' | 'verify'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'verify' | 'forgot'>('login');
   const [direction, setDirection] = useState<1 | -1>(1);
   const [form, setForm] = useState({ ...emptyRegistration });
   const [identifier, setIdentifier] = useState('');
   const [otp, setOtp] = useState('');
+  const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request');
+  const [forgotDest, setForgotDest] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotPassword, setForgotPassword] = useState('');
+  const [forgotConfirm, setForgotConfirm] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -223,11 +228,19 @@ export function AuthScreen() {
   };
 
   const changeMode = (next: typeof mode) => {
-    const order = { login: 0, register: 1, verify: 2 } as const;
+    const order = { login: 0, register: 1, verify: 2, forgot: 3 } as const;
     setDirection(order[next] >= order[mode] ? 1 : -1);
     setMode(next);
     setError('');
     setNotice('');
+    if (next === 'forgot') {
+      setForgotStep('request');
+      setForgotDest((prev) => prev || identifier.trim());
+      setForgotOtp('');
+      setForgotPassword('');
+      setForgotConfirm('');
+      setCooldown(0);
+    }
     setForm((current) => ({ ...current, password: '', confirmPassword: '' }));
   };
 
@@ -259,6 +272,29 @@ export function AuthScreen() {
         changeMode('login');
         setNotice('Xác minh thành công. Bạn có thể đăng nhập.');
         setOtp('');
+      } else if (mode === 'forgot') {
+        const dest = normalizeLogin(forgotDest);
+        if (forgotStep === 'request') {
+          if (dest.length < 3) throw new Error('Vui lòng nhập số điện thoại hoặc email hợp lệ.');
+          await authApi.forgotPassword(dest);
+          setForgotDest(dest);
+          setForgotStep('reset');
+          setForgotOtp('');
+          setCooldown(60);
+          setNotice(
+            'Nếu tài khoản tồn tại và đang hoạt động, mã OTP 6 số đã được gửi (hiệu lực 10 phút).',
+          );
+        } else {
+          if (!/^[0-9]{6}$/.test(forgotOtp)) throw new Error('Vui lòng nhập đủ 6 chữ số OTP.');
+          if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/s.test(forgotPassword)) {
+            throw new Error('Mật khẩu mới cần ≥8 ký tự gồm chữ hoa, thường, số và ký tự đặc biệt.');
+          }
+          if (forgotPassword !== forgotConfirm) throw new Error('Mật khẩu nhập lại chưa khớp.');
+          await authApi.resetPassword(dest, forgotOtp, forgotPassword);
+          setIdentifier(dest);
+          changeMode('login');
+          setNotice('Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.');
+        }
       } else {
         const username = normalizeLogin(identifier);
         if (username.length < 3 || !form.password)
@@ -279,9 +315,15 @@ export function AuthScreen() {
     setBusy(true);
     setError('');
     try {
-      await authApi.resendOtp(normalizeLogin(form.email));
-      setCooldown(60);
-      setNotice('Nếu thông tin liên hệ hợp lệ, mã OTP mới sẽ được gửi.');
+      if (mode === 'forgot') {
+        await authApi.forgotPassword(normalizeLogin(forgotDest));
+        setCooldown(60);
+        setNotice('Nếu tài khoản hợp lệ, mã OTP mới sẽ được gửi.');
+      } else {
+        await authApi.resendOtp(normalizeLogin(form.email));
+        setCooldown(60);
+        setNotice('Nếu thông tin liên hệ hợp lệ, mã OTP mới sẽ được gửi.');
+      }
     } catch (reason) {
       showError(reason instanceof Error ? reason.message : 'Không gửi được OTP.');
     } finally {
@@ -289,7 +331,7 @@ export function AuthScreen() {
     }
   }
 
-  const strength = passwordStrength(form.password);
+  const strength = passwordStrength(mode === 'forgot' ? forgotPassword : form.password);
 
   const passwordToggle = (
     <Pressable
@@ -305,18 +347,36 @@ export function AuthScreen() {
 
   return (
     <Screen
-      title={mode === 'register' ? 'Đăng ký' : mode === 'verify' ? 'Xác minh OTP' : 'Đăng nhập'}
-      subtitle={mode === 'verify' ? 'Nhập mã 6 số gửi qua SMS hoặc email.' : undefined}
-      backLabel={mode === 'verify' ? 'Đăng nhập' : undefined}
-      onBack={mode === 'verify' ? () => changeMode('login') : undefined}
+      title={
+        mode === 'register'
+          ? 'Đăng ký'
+          : mode === 'verify'
+            ? 'Xác minh OTP'
+            : mode === 'forgot'
+              ? forgotStep === 'request'
+                ? 'Quên mật khẩu'
+                : 'Đặt lại mật khẩu'
+              : 'Đăng nhập'
+      }
+      subtitle={
+        mode === 'verify'
+          ? 'Nhập mã 6 số gửi qua SMS hoặc email.'
+          : mode === 'forgot'
+            ? forgotStep === 'request'
+              ? 'Nhập SĐT hoặc email đã đăng ký để nhận mã OTP 6 số.'
+              : `Mã 6 số gửi đến ${forgotDest}`
+            : undefined
+      }
+      backLabel={mode === 'verify' || mode === 'forgot' ? 'Đăng nhập' : undefined}
+      onBack={mode === 'verify' || mode === 'forgot' ? () => changeMode('login') : undefined}
     >
-      {mode !== 'verify' && (
+      {mode !== 'verify' && mode !== 'forgot' && (
         <AmbientHero
           title={mode === 'register' ? 'Tạo tài khoản mới.' : 'Gieo kết nối. Gặt thành công.'}
         />
       )}
 
-      {mode !== 'verify' && (
+      {mode !== 'verify' && mode !== 'forgot' && (
         <SegmentedControl
           options={MODE_OPTIONS}
           value={mode}
@@ -326,123 +386,199 @@ export function AuthScreen() {
       )}
 
       <View style={ui.card}>
-        <AuthStage key={mode} direction={direction}>
-          {mode === 'register' && (
-            <>
-              <View style={styles.roleGroup}>
-                <Text style={ui.label}>Vai trò</Text>
-                <View style={styles.roleRow}>
-                  <RoleCard
-                    title="Nhà nông"
-                    description="Quản lý & bán lúa"
-                    selected={form.role === 'FARMER'}
-                    disabled={busy}
-                    onPress={() => setForm({ ...form, role: 'FARMER' })}
-                  />
-                  <RoleCard
-                    title="Thương lái"
-                    description="Tìm nguồn & báo giá"
-                    selected={form.role === 'TRADER'}
-                    disabled={busy}
-                    onPress={() => setForm({ ...form, role: 'TRADER' })}
-                  />
-                </View>
-              </View>
+        <AuthStage key={mode === 'forgot' ? `forgot-${forgotStep}` : mode} direction={direction}>
+          {mode === 'forgot' ? (
+            forgotStep === 'request' ? (
               <Field
-                label="Họ tên"
-                placeholder="Nguyễn Văn An"
-                value={form.name}
-                onChangeText={(name) => setForm({ ...form, name })}
-                maxLength={150}
-                editable={!busy}
-              />
-              <Field
-                label="SĐT"
-                placeholder="0912345678"
-                keyboardType="phone-pad"
-                numeric
-                value={form.phone}
-                onChangeText={(phone) => setForm({ ...form, phone })}
-                maxLength={20}
-                editable={!busy}
-              />
-            </>
-          )}
-
-          {mode !== 'login' ? (
-            <Field
-              label={mode === 'verify' ? 'SĐT hoặc email' : 'Email'}
-              placeholder={mode === 'verify' ? '0912345678 hoặc ban@gmail.com' : 'ban@gmail.com'}
-              keyboardType={mode === 'verify' ? 'default' : 'email-address'}
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={form.email}
-              onChangeText={(email) => setForm({ ...form, email })}
-              maxLength={254}
-              editable={!busy}
-            />
-          ) : (
-            <Field
-              label="Tài khoản"
-              placeholder="SĐT, tên đăng nhập hoặc email"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={identifier}
-              onChangeText={setIdentifier}
-              editable={!busy}
-              maxLength={100}
-            />
-          )}
-
-          {mode === 'verify' ? (
-            <OtpSlots value={otp} onChangeText={setOtp} editable={!busy} />
-          ) : (
-            <>
-              <Field
-                label="Mật khẩu"
-                placeholder="Nhập mật khẩu"
-                hint={
-                  mode === 'register' && !form.password
-                    ? '≥8 ký tự: hoa, thường, số, ký tự đặc biệt'
-                    : undefined
-                }
-                secureTextEntry={!show}
+                label="SĐT hoặc email"
+                placeholder="0912345678 hoặc ban@gmail.com"
                 autoCapitalize="none"
                 autoCorrect={false}
-                value={form.password}
-                onChangeText={(password) => setForm({ ...form, password })}
+                value={forgotDest}
+                onChangeText={setForgotDest}
+                maxLength={254}
                 editable={!busy}
-                rightAction={passwordToggle}
               />
-              {mode === 'register' && Boolean(form.password) && (
-                <View style={styles.strengthRow}>
-                  <View style={styles.strengthBars}>
-                    {[1, 2, 3, 4].map((seg) => (
-                      <View
-                        key={seg}
-                        style={[
-                          styles.strengthBar,
-                          strength.score >= seg && { backgroundColor: strength.color },
-                        ]}
-                      />
-                    ))}
-                  </View>
-                  <Text style={[styles.strengthLabel, { color: strength.color }]}>
-                    {strength.label}
-                  </Text>
-                </View>
-              )}
-              {mode === 'register' && (
+            ) : (
+              <>
+                <OtpSlots value={forgotOtp} onChangeText={setForgotOtp} editable={!busy} />
                 <Field
-                  label="Nhập lại mật khẩu"
-                  placeholder="Xác nhận mật khẩu"
+                  label="Mật khẩu mới"
+                  placeholder="Tạo mật khẩu mới"
+                  hint={!forgotPassword ? '≥8 ký tự: hoa, thường, số, ký tự đặc biệt' : undefined}
                   secureTextEntry={!show}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  value={form.confirmPassword}
-                  onChangeText={(confirmPassword) => setForm({ ...form, confirmPassword })}
+                  value={forgotPassword}
+                  onChangeText={setForgotPassword}
+                  editable={!busy}
+                  rightAction={passwordToggle}
+                />
+                {Boolean(forgotPassword) && (
+                  <View style={styles.strengthRow}>
+                    <View style={styles.strengthBars}>
+                      {[1, 2, 3, 4].map((seg) => (
+                        <View
+                          key={seg}
+                          style={[
+                            styles.strengthBar,
+                            strength.score >= seg && { backgroundColor: strength.color },
+                          ]}
+                        />
+                      ))}
+                    </View>
+                    <Text style={[styles.strengthLabel, { color: strength.color }]}>
+                      {strength.label}
+                    </Text>
+                  </View>
+                )}
+                <Field
+                  label="Nhập lại mật khẩu mới"
+                  placeholder="Xác nhận mật khẩu mới"
+                  secureTextEntry={!show}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={forgotConfirm}
+                  onChangeText={setForgotConfirm}
                   editable={!busy}
                 />
+              </>
+            )
+          ) : (
+            <>
+              {mode === 'register' && (
+                <>
+                  <View style={styles.roleGroup}>
+                    <Text style={ui.label}>Vai trò</Text>
+                    <View style={styles.roleRow}>
+                      <RoleCard
+                        title="Nhà nông"
+                        description="Quản lý & bán lúa"
+                        selected={form.role === 'FARMER'}
+                        disabled={busy}
+                        onPress={() => setForm({ ...form, role: 'FARMER' })}
+                      />
+                      <RoleCard
+                        title="Thương lái"
+                        description="Tìm nguồn & báo giá"
+                        selected={form.role === 'TRADER'}
+                        disabled={busy}
+                        onPress={() => setForm({ ...form, role: 'TRADER' })}
+                      />
+                    </View>
+                  </View>
+                  <Field
+                    label="Họ tên"
+                    placeholder="Nguyễn Văn An"
+                    value={form.name}
+                    onChangeText={(name) => setForm({ ...form, name })}
+                    maxLength={150}
+                    editable={!busy}
+                  />
+                  <Field
+                    label="SĐT"
+                    placeholder="0912345678"
+                    keyboardType="phone-pad"
+                    numeric
+                    value={form.phone}
+                    onChangeText={(phone) => setForm({ ...form, phone })}
+                    maxLength={20}
+                    editable={!busy}
+                  />
+                </>
+              )}
+
+              {mode !== 'login' ? (
+                <Field
+                  label={mode === 'verify' ? 'SĐT hoặc email' : 'Email'}
+                  placeholder={
+                    mode === 'verify' ? '0912345678 hoặc ban@gmail.com' : 'ban@gmail.com'
+                  }
+                  keyboardType={mode === 'verify' ? 'default' : 'email-address'}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={form.email}
+                  onChangeText={(email) => setForm({ ...form, email })}
+                  maxLength={254}
+                  editable={!busy}
+                />
+              ) : (
+                <Field
+                  label="Tài khoản"
+                  placeholder="SĐT, tên đăng nhập hoặc email"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={identifier}
+                  onChangeText={setIdentifier}
+                  editable={!busy}
+                  maxLength={100}
+                />
+              )}
+
+              {mode === 'verify' ? (
+                <OtpSlots value={otp} onChangeText={setOtp} editable={!busy} />
+              ) : (
+                <>
+                  <Field
+                    label="Mật khẩu"
+                    placeholder="Nhập mật khẩu"
+                    hint={
+                      mode === 'register' && !form.password
+                        ? '≥8 ký tự: hoa, thường, số, ký tự đặc biệt'
+                        : undefined
+                    }
+                    secureTextEntry={!show}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={form.password}
+                    onChangeText={(password) => setForm({ ...form, password })}
+                    editable={!busy}
+                    rightAction={passwordToggle}
+                  />
+                  {mode === 'login' && (
+                    <View style={styles.forgotRow}>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={busy}
+                        hitSlop={8}
+                        onPress={() => changeMode('forgot')}
+                        style={({ pressed }) => [styles.forgotBtn, pressed && { opacity: 0.6 }]}
+                      >
+                        <Text style={styles.forgotText}>Quên mật khẩu?</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                  {mode === 'register' && Boolean(form.password) && (
+                    <View style={styles.strengthRow}>
+                      <View style={styles.strengthBars}>
+                        {[1, 2, 3, 4].map((seg) => (
+                          <View
+                            key={seg}
+                            style={[
+                              styles.strengthBar,
+                              strength.score >= seg && { backgroundColor: strength.color },
+                            ]}
+                          />
+                        ))}
+                      </View>
+                      <Text style={[styles.strengthLabel, { color: strength.color }]}>
+                        {strength.label}
+                      </Text>
+                    </View>
+                  )}
+                  {mode === 'register' && (
+                    <Field
+                      label="Nhập lại mật khẩu"
+                      placeholder="Xác nhận mật khẩu"
+                      secureTextEntry={!show}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      value={form.confirmPassword}
+                      onChangeText={(confirmPassword) => setForm({ ...form, confirmPassword })}
+                      editable={!busy}
+                    />
+                  )}
+                </>
               )}
             </>
           )}
@@ -462,7 +598,11 @@ export function AuthScreen() {
                   ? 'Tạo tài khoản'
                   : mode === 'verify'
                     ? 'Xác minh'
-                    : 'Đăng nhập'
+                    : mode === 'forgot'
+                      ? forgotStep === 'request'
+                        ? 'Gửi mã OTP'
+                        : 'Đặt lại mật khẩu'
+                      : 'Đăng nhập'
             }
             busy={busy}
             onPress={() => void submit()}
@@ -475,6 +615,28 @@ export function AuthScreen() {
               disabled={busy || cooldown > 0}
               onPress={() => void resend()}
             />
+          ) : mode === 'forgot' ? (
+            forgotStep === 'reset' ? (
+              <>
+                <Action
+                  title={cooldown ? `Gửi lại (${cooldown}s)` : 'Gửi lại OTP'}
+                  secondary
+                  disabled={busy || cooldown > 0}
+                  onPress={() => void resend()}
+                />
+                <Action
+                  title="Đổi SĐT hoặc email"
+                  ghost
+                  compact
+                  disabled={busy}
+                  onPress={() => {
+                    setForgotStep('request');
+                    setError('');
+                    setNotice('');
+                  }}
+                />
+              </>
+            ) : null
           ) : (
             <Action
               title="Xác minh OTP"
@@ -531,6 +693,9 @@ const styles = StyleSheet.create({
   roleRow: { flexDirection: 'row', gap: 10 },
   toggleBtn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
   toggleText: { fontSize: 13, fontWeight: '600', color: colors.brand700 },
+  forgotRow: { alignItems: 'flex-end', marginTop: -8, marginBottom: -4 },
+  forgotBtn: { paddingHorizontal: 8, paddingVertical: 6, minHeight: 40, justifyContent: 'center' },
+  forgotText: { fontSize: 13, fontWeight: '600', color: colors.brand700 },
   strengthRow: {
     flexDirection: 'row',
     alignItems: 'center',

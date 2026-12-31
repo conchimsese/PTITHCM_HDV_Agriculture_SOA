@@ -23,6 +23,8 @@ public class EsmsOtpSmsSender implements OtpSmsSender {
             "https://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/";
     private static final String DEFAULT_TEMPLATE =
             "{otp} la ma xac minh tai khoan Ruong Lua Viet cua ban. Ma co hieu luc trong 10 phut.";
+    private static final String DEFAULT_RESET_TEMPLATE =
+            "{otp} la ma dat lai mat khau tai khoan Ruong Lua Viet cua ban. Ma co hieu luc trong 10 phut.";
 
     private final SmsProperties properties;
     private final ObjectMapper objectMapper;
@@ -47,10 +49,19 @@ public class EsmsOtpSmsSender implements OtpSmsSender {
 
     @Override
     public boolean send(String phone, String otp) {
+        return sendWithTemplate(phone, otp, DEFAULT_TEMPLATE);
+    }
+
+    @Override
+    public boolean sendPasswordReset(String phone, String otp) {
+        return sendWithTemplate(phone, otp, DEFAULT_RESET_TEMPLATE);
+    }
+
+    private boolean sendWithTemplate(String phone, String otp, String fallbackTemplate) {
         if (phone == null || phone.isBlank() || otp == null || otp.isBlank()) {
             return false;
         }
-        String template = isBlank(properties.contentTemplate()) ? DEFAULT_TEMPLATE : properties.contentTemplate();
+        String template = isBlank(properties.contentTemplate()) ? fallbackTemplate : properties.contentTemplate();
         String content = template.replace("{otp}", otp);
 
         if (isBlank(properties.apiKey()) || isBlank(properties.secretKey())) {
